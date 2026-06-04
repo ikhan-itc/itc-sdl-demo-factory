@@ -32,3 +32,12 @@ DemoFactory.Api/wwwroot/demo/slides/
 DemoFactory.Api/wwwroot/demo/uploads/
 DemoFactory.Api/wwwroot/demo/*.mp4
 DemoFactory.Api/wwwroot/demo/*.srt
+DemoFactory.Api/wwwroot/demo/*.pptx
+
+## Documents
+*.docx
+*.pdf
+
+## Old UI backups
+DemoFactory.Api/wwwroot/index.old.html
+DemoFactory.Api/wwwroot/index.v2.html
