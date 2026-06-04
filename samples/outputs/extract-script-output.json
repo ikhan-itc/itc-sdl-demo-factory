@@ -1,0 +1,42 @@
+﻿[
+    {
+        "slideId":  "slide1",
+        "titleText":  "Demo Factory Overview",
+        "bulletPoints":  [
+                             "Automated narration",
+                             "Cue-based animations",
+                             "Real-time sync"
+                         ],
+        "transitionCues":  [
+
+                           ],
+        "narrationText":  "Welcome to Demo Factory, the automated narration engine for enterprise presentations."
+    },
+    {
+        "slideId":  "slide2",
+        "titleText":  "Architecture",
+        "bulletPoints":  [
+                             "Azure TTS integration",
+                             "Dataverse storage",
+                             "OpenXML processing"
+                         ],
+        "transitionCues":  [
+
+                           ],
+        "narrationText":  "Our architecture leverages Azure Speech Services combined with Dataverse for persistent timing storage."
+    },
+    {
+        "slideId":  "slide3",
+        "titleText":  "Pipeline Flow",
+        "bulletPoints":  [
+                             "Script extraction",
+                             "SSML generation",
+                             "Timing synchronization",
+                             "Video export"
+                         ],
+        "transitionCues":  [
+
+                           ],
+        "narrationText":  "The pipeline processes each slide through six stages from script to final video output."
+    }
+]

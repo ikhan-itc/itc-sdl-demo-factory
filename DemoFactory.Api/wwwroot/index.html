@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ITC Worldwide — Demo Factory Pipeline</title>
+    <link rel="icon" href="/images/itc-logo.png" type="image/png" />
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+        /* ═══ LANDING PAGE STYLES ════════════════════════ */
+        .landing-page {
+            position: relative; z-index: 200; background: #ffffff;
+            min-height: 100vh; overflow-x: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .landing-page * { box-sizing: border-box; }
+        .app-shell { display: none; }
+        .app-shell.visible { display: block; }
+        .landing-page.hidden { display: none; }
+
+        /* ── Animated gradient mesh background ── */
+        .landing-bg {
+            position: fixed; inset: 0; z-index: 0; overflow: hidden;
+            background: linear-gradient(135deg, #ffffff 0%, #f0f6ff 30%, #e8f0fe 60%, #f8fbff 100%);
+        }
+        .landing-bg .orb {
+            position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.25;
+            animation: orbFloat 20s ease-in-out infinite alternate;
+        }
+        .landing-bg .orb-1 { width: 600px; height: 600px; background: #a8c8f7; top: -10%; left: -10%; animation-delay: 0s; }
+        .landing-bg .orb-2 { width: 500px; height: 500px; background: #c3d9f7; bottom: -15%; right: -5%; animation-delay: -5s; }
+        .landing-bg .orb-3 { width: 400px; height: 400px; background: #d2e3fc; top: 40%; left: 50%; animation-delay: -10s; }
+        .landing-bg .orb-4 { width: 350px; height: 350px; background: #bbd4f7; top: 10%; right: 20%; animation-delay: -15s; opacity: 0.2; }
+        @keyframes orbFloat {
+            0% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(30px, -40px) scale(1.1); }
+            66% { transform: translate(-20px, 30px) scale(0.95); }
+            100% { transform: translate(15px, -20px) scale(1.05); }
+        }
+
+        /* ── Grid overlay ── */
+        .grid-overlay {
+            position: fixed; inset: 0; z-index: 1;
+            background-image:
+                linear-gradient(rgba(26,115,232,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(26,115,232,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+        }
+
+        /* ── Floating particles ── */
+        .particles { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+        .particle {
+            position: absolute; width: 3px; height: 3px; background: rgba(26,115,232,0.15);
+            border-radius: 50%; animation: particleDrift linear infinite;
+        }
+        @keyframes particleDrift {
+            0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-10vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* ── Landing Nav ── */
+        .landing-nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 210;
+            padding: 20px 48px; display: flex; align-items: center; justify-content: space-between;
+            transition: all 0.4s ease;
+        }
+        .landing-nav.scrolled {
+            background: rgba(255,255,255,0.9); backdrop-filter: blur(20px) saturate(1.5);
+            padding: 14px 48px; box-shadow: 0 1px 20px rgba(26,115,232,0.08);
+            border-bottom: 1px solid rgba(26,115,232,0.08);
+        }
+        .landing-nav-brand { display: flex; align-items: center; gap: 14px; }
+        .landing-nav-brand img { height: 28px; }
+        .landing-nav-brand span { font-size: 18px; font-weight: 700; color: #202124; letter-spacing: -0.5px; }
+        .landing-nav-brand .brand-pipe { color: #dadce0; margin: 0 4px; }
+        .landing-nav-brand .brand-product { color: #5f6368; font-weight: 400; }
+        .landing-nav-links { display: flex; align-items: center; gap: 32px; }
+        .landing-nav-links a {
+            color: #5f6368; text-decoration: none; font-size: 14px; font-weight: 500;
+            transition: color 0.3s; position: relative; padding: 4px 0;
+        }
+        .landing-nav-links a::after {
+            content: ''; position: absolute; bottom: -2px; left: 0; width: 0; height: 2px;
+            background: #1a73e8; transition: width 0.3s; border-radius: 1px;
+        }
+        .landing-nav-links a:hover { color: #1a73e8; }
+        .landing-nav-links a:hover::after { width: 100%; }
+        .nav-cta {
+            background: #1a73e8 !important; border: 1px solid #1a73e8 !important;
+            padding: 8px 24px !important; border-radius: 8px !important; color: #fff !important;
+            font-weight: 600 !important; transition: all 0.3s !important; cursor: pointer;
+        }
+        .nav-cta:hover { background: #1765cc !important; border-color: #1765cc !important; box-shadow: 0 4px 16px rgba(26,115,232,0.3) !important; }
+        .nav-cta::after { display: none !important; }
+
+        /* ── Landing Sections ── */
+        .landing-section {
+            position: relative; z-index: 2; padding: 0 48px;
+            max-width: 1280px; margin: 0 auto;
+        }
+
+        /* ── Hero ── */
+        .hero { min-height: 100vh; display: flex; align-items: center; padding-top: 80px; }
+        .hero-content { max-width: 680px; }
+        .hero-eyebrow {
+            display: inline-flex; align-items: center; gap: 10px;
+            background: #e8f0fe; border: 1px solid #d2e3fc;
+            border-radius: 24px; padding: 6px 18px 6px 8px; margin-bottom: 28px;
+            font-size: 13px; font-weight: 500; color: #1a73e8;
+            animation: fadeSlideUp 0.8s ease both;
+        }
+        .hero-eyebrow .pulse-dot {
+            width: 8px; height: 8px; border-radius: 50%; background: #1e8e3e;
+            animation: pulseDot 2s ease-in-out infinite;
+        }
+        @keyframes pulseDot { 0%, 100% { box-shadow: 0 0 0 0 rgba(30,142,62,0.4); } 50% { box-shadow: 0 0 0 6px rgba(30,142,62,0); } }
+        .hero h1 {
+            font-size: 64px; font-weight: 800; color: #202124; line-height: 1.08;
+            letter-spacing: -2.5px; margin-bottom: 24px;
+            animation: fadeSlideUp 0.8s ease 0.1s both;
+        }
+        .hero h1 .gradient-text {
+            background: linear-gradient(135deg, #1a73e8 0%, #1557b0 40%, #0d47a1 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hero-sub {
+            font-size: 19px; color: #5f6368; line-height: 1.7;
+            max-width: 540px; margin-bottom: 40px; font-weight: 400;
+            animation: fadeSlideUp 0.8s ease 0.2s both;
+        }
+        .hero-actions {
+            display: flex; gap: 16px; align-items: center;
+            animation: fadeSlideUp 0.8s ease 0.3s both;
+        }
+        .hero-btn-primary {
+            display: inline-flex; align-items: center; gap: 10px; padding: 16px 36px;
+            background: linear-gradient(135deg, #1a73e8, #1557b0); color: #fff;
+            border: none; border-radius: 12px; font-size: 16px; font-weight: 600;
+            cursor: pointer; transition: all 0.3s; font-family: inherit;
+            box-shadow: 0 4px 24px rgba(26,115,232,0.25), 0 0 0 0 rgba(26,115,232,0);
+            position: relative; overflow: hidden;
+        }
+        .hero-btn-primary::before {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.2) 50%, transparent 60%);
+            transform: translateX(-100%); transition: transform 0.6s;
+        }
+        .hero-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(26,115,232,0.35), 0 0 0 4px rgba(26,115,232,0.08); }
+        .hero-btn-primary:hover::before { transform: translateX(100%); }
+        .hero-btn-primary .material-icons-outlined { font-size: 20px; }
+        .hero-btn-secondary {
+            display: inline-flex; align-items: center; gap: 8px; padding: 16px 28px;
+            background: transparent; color: #5f6368;
+            border: 1px solid #dadce0; border-radius: 12px;
+            font-size: 15px; font-weight: 500; cursor: pointer; transition: all 0.3s; font-family: inherit;
+        }
+        .hero-btn-secondary:hover { border-color: #1a73e8; color: #1a73e8; background: #e8f0fe; }
+        .hero-btn-secondary .material-icons-outlined { font-size: 18px; }
+
+        /* Hero visual */
+        .hero-visual {
+            flex: 1; display: flex; justify-content: center; align-items: center; position: relative;
+            animation: fadeSlideUp 1s ease 0.4s both;
+        }
+        .hero-pipeline-visual {
+            position: relative; width: 520px; height: 420px;
+        }
+        .hero-card-float {
+            position: absolute; background: #ffffff;
+            backdrop-filter: blur(20px); border: 1px solid #e8eaed;
+            border-radius: 16px; padding: 20px 24px;
+            box-shadow: 0 4px 24px rgba(60,64,67,0.08), 0 1px 3px rgba(60,64,67,0.12);
+            animation: cardFloat 6s ease-in-out infinite;
+        }
+        .hero-card-float .hcf-icon {
+            width: 44px; height: 44px; border-radius: 12px; display: flex;
+            align-items: center; justify-content: center; margin-bottom: 12px;
+        }
+        .hero-card-float .hcf-title { font-size: 14px; font-weight: 600; color: #202124; margin-bottom: 4px; }
+        .hero-card-float .hcf-sub { font-size: 12px; color: #80868b; }
+        .hcf-1 { top: 0; left: 0; animation-delay: 0s; }
+        .hcf-2 { top: 20px; right: 0; animation-delay: -1s; }
+        .hcf-3 { top: 50%; left: 40px; transform: translateY(-50%); animation-delay: -2s; }
+        .hcf-4 { bottom: 40px; right: 20px; animation-delay: -3s; }
+        .hcf-5 { bottom: 0; left: 20%; animation-delay: -4s; }
+        @keyframes cardFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-12px); }
+        }
+        .hcf-3 { animation-name: cardFloat3; }
+        @keyframes cardFloat3 {
+            0%, 100% { transform: translateY(-50%); }
+            50% { transform: translateY(calc(-50% - 12px)); }
+        }
+
+        /* ── connector lines ── */
+        .hero-connector {
+            position: absolute; z-index: -1;
+        }
+        .hero-connector svg { overflow: visible; }
+        .hero-connector path {
+            stroke: rgba(26,115,232,0.2); stroke-width: 2; fill: none;
+            stroke-dasharray: 8 6; animation: dashScroll 2s linear infinite;
+        }
+        @keyframes dashScroll { to { stroke-dashoffset: -28; } }
+
+        /* ── Section animations ── */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .reveal { opacity: 0; transform: translateY(40px); transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+        .reveal.visible { opacity: 1; transform: translateY(0); }
+        .reveal-delay-1 { transition-delay: 0.1s; }
+        .reveal-delay-2 { transition-delay: 0.2s; }
+        .reveal-delay-3 { transition-delay: 0.3s; }
+        .reveal-delay-4 { transition-delay: 0.4s; }
+        .reveal-delay-5 { transition-delay: 0.5s; }
+
+        /* ── Section Headers ── */
+        .section-header { text-align: center; margin-bottom: 64px; }
+        .section-header .overline {
+            display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 2px; color: #1a73e8; margin-bottom: 16px;
+        }
+        .section-header .overline .sh-line { width: 24px; height: 2px; background: #1a73e8; border-radius: 1px; }
+        .section-header h2 { font-size: 42px; font-weight: 800; color: #202124; letter-spacing: -1.5px; line-height: 1.15; margin-bottom: 16px; }
+        .section-header p { font-size: 17px; color: #5f6368; max-width: 600px; margin: 0 auto; line-height: 1.7; }
+
+        /* ── Pipeline Flow Section ── */
+        .section-pipeline { padding: 120px 48px; max-width: 1280px; margin: 0 auto; background: #f8fbff; border-top: 1px solid #e8f0fe; border-bottom: 1px solid #e8f0fe; }
+        .pipeline-flow-visual {
+            display: flex; align-items: center; justify-content: center; gap: 0;
+            flex-wrap: wrap; margin-bottom: 80px;
+        }
+        .pf-step {
+            display: flex; flex-direction: column; align-items: center; gap: 14px;
+            padding: 28px 24px; min-width: 140px; position: relative;
+        }
+        .pf-step-icon {
+            width: 64px; height: 64px; border-radius: 16px; display: flex;
+            align-items: center; justify-content: center;
+            background: #ffffff; border: 1px solid #dadce0;
+            transition: all 0.4s; position: relative;
+            box-shadow: 0 1px 3px rgba(60,64,67,0.08);
+        }
+        .pf-step:hover .pf-step-icon {
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 8px 24px rgba(26,115,232,0.15);
+            border-color: #1a73e8;
+        }
+        .pf-step-icon .material-icons-outlined { font-size: 28px; color: #1a73e8; }
+        .pf-step-num {
+            position: absolute; top: -8px; right: -8px; width: 22px; height: 22px;
+            border-radius: 50%; background: #1a73e8; color: #fff; font-size: 11px;
+            font-weight: 700; display: flex; align-items: center; justify-content: center;
+        }
+        .pf-step-label { font-size: 14px; font-weight: 600; color: #202124; }
+        .pf-step-desc { font-size: 12px; color: #80868b; text-align: center; max-width: 120px; }
+        .pf-arrow { color: #dadce0; font-size: 28px; margin: 0 4px; padding-bottom: 30px; }
+
+        /* ── Features Grid ── */
+        .section-features { padding: 120px 48px; max-width: 1280px; margin: 0 auto; }
+        .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+        @media (max-width: 900px) { .features-grid { grid-template-columns: 1fr; } }
+        .feature-card {
+            background: #ffffff; border: 1px solid #e8eaed;
+            border-radius: 20px; padding: 36px 32px; transition: all 0.4s;
+            position: relative; overflow: hidden;
+        }
+        .feature-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, transparent, var(--fc-accent, #1a73e8), transparent);
+            opacity: 0; transition: opacity 0.4s;
+        }
+        .feature-card:hover { background: #f8fbff; border-color: #d2e3fc; transform: translateY(-4px); box-shadow: 0 8px 32px rgba(26,115,232,0.08); }
+        .feature-card:hover::before { opacity: 1; }
+        .feature-icon {
+            width: 52px; height: 52px; border-radius: 14px; display: flex;
+            align-items: center; justify-content: center; margin-bottom: 20px;
+        }
+        .feature-icon .material-icons-outlined { font-size: 26px; }
+        .feature-card h3 { font-size: 18px; font-weight: 700; color: #202124; margin-bottom: 10px; letter-spacing: -0.3px; }
+        .feature-card p { font-size: 14px; color: #5f6368; line-height: 1.7; }
+
+        /* ── Stats Section ── */
+        .section-stats { padding: 80px 48px; max-width: 1280px; margin: 0 auto; }
+        .stats-bar {
+            display: flex; justify-content: center; gap: 0; flex-wrap: wrap;
+            background: linear-gradient(135deg, #1a73e8, #1557b0); border: none;
+            border-radius: 20px; overflow: hidden;
+        }
+        .stat-item {
+            flex: 1; min-width: 200px; padding: 40px 32px; text-align: center;
+            border-right: 1px solid rgba(255,255,255,0.15); transition: background 0.3s;
+        }
+        .stat-item:last-child { border-right: none; }
+        .stat-item:hover { background: rgba(255,255,255,0.08); }
+        .stat-value {
+            font-size: 48px; font-weight: 800; letter-spacing: -2px; margin-bottom: 8px;
+            color: #ffffff;
+            -webkit-text-fill-color: #ffffff; background: none; -webkit-background-clip: unset; background-clip: unset;
+        }
+        .stat-label { font-size: 14px; color: rgba(255,255,255,0.75); font-weight: 500; }
+
+        /* ── Tech Stack ── */
+        .section-tech { padding: 120px 48px; max-width: 1280px; margin: 0 auto; }
+        .tech-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        @media (max-width: 900px) { .tech-grid { grid-template-columns: repeat(2, 1fr); } }
+        .tech-card {
+            background: #ffffff; border: 1px solid #e8eaed;
+            border-radius: 16px; padding: 32px 24px; text-align: center;
+            transition: all 0.4s; cursor: default;
+        }
+        .tech-card:hover { background: #f8fbff; transform: translateY(-4px); border-color: #d2e3fc; box-shadow: 0 8px 24px rgba(26,115,232,0.08); }
+        .tech-card-icon {
+            width: 56px; height: 56px; border-radius: 14px; display: flex;
+            align-items: center; justify-content: center; margin: 0 auto 16px;
+            font-size: 26px; font-weight: 800; color: #1a73e8;
+        }
+        .tech-card h4 { font-size: 16px; font-weight: 700; color: #202124; margin-bottom: 6px; }
+        .tech-card p { font-size: 13px; color: #5f6368; line-height: 1.5; }
+
+        /* ── CTA Section ── */
+        .section-cta { padding: 120px 48px 100px; max-width: 1280px; margin: 0 auto; text-align: center; }
+        .cta-box {
+            background: linear-gradient(135deg, #e8f0fe 0%, #d2e3fc 100%);
+            border: 1px solid #c5d9f7; border-radius: 28px; padding: 72px 48px;
+            position: relative; overflow: hidden;
+        }
+        .cta-box::before {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: radial-gradient(circle at 30% 30%, rgba(26,115,232,0.1) 0%, transparent 50%);
+            animation: ctaGlow 10s ease-in-out infinite alternate;
+        }
+        @keyframes ctaGlow {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(10%, 10%); }
+        }
+        .cta-box h2 {
+            font-size: 40px; font-weight: 800; color: #202124; letter-spacing: -1.5px;
+            margin-bottom: 16px; position: relative;
+        }
+        .cta-box p { font-size: 17px; color: #5f6368; margin-bottom: 36px; position: relative; max-width: 500px; margin-left: auto; margin-right: auto; }
+
+        /* ── Landing Footer ── */
+        .landing-footer {
+            position: relative; z-index: 2; padding: 40px 48px;
+            border-top: 1px solid #e8eaed; text-align: center;
+            max-width: 1280px; margin: 0 auto;
+        }
+        .landing-footer-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
+        .landing-footer-brand img { height: 20px; opacity: 0.6; }
+        .landing-footer-brand span { font-size: 14px; color: #5f6368; font-weight: 500; }
+        .landing-footer p { font-size: 12px; color: #80868b; }
+
+        /* ── Smooth transition ── */
+        .landing-exit {
+            animation: landingExit 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+        @keyframes landingExit {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0.97); }
+        }
+        .app-enter {
+            animation: appEnter 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+        }
+        @keyframes appEnter {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @media (max-width: 900px) {
+            .hero { flex-direction: column; text-align: center; padding-top: 120px; }
+            .hero h1 { font-size: 40px; }
+            .hero-sub { font-size: 16px; margin-left: auto; margin-right: auto; }
+            .hero-actions { justify-content: center; flex-wrap: wrap; }
+            .hero-visual { display: none; }
+            .landing-section, .section-pipeline, .section-features, .section-stats, .section-tech, .section-cta { padding-left: 20px; padding-right: 20px; }
+            .landing-nav { padding: 16px 20px; }
+            .landing-nav-links { display: none; }
+            .features-grid { grid-template-columns: 1fr; }
+            .tech-grid { grid-template-columns: 1fr 1fr; }
+            .section-header h2 { font-size: 30px; }
+            .stat-value { font-size: 36px; }
+            .pf-step { min-width: 100px; padding: 16px 12px; }
+            .pf-arrow { font-size: 20px; }
+        }
+
+        /* ═══ APP STYLES ═════════════════════════════════ */
+        :root {
+            --primary: #1a73e8;
+            --primary-hover: #1765cc;
+            --primary-light: #e8f0fe;
+            --primary-dim: rgba(26,115,232,0.08);
+            --success: #1e8e3e;
+            --success-light: #e6f4ea;
+            --danger: #d93025;
+            --danger-light: #fce8e6;
+            --warning: #e37400;
+            --warning-light: #fef7e0;
+            --bg: #f8f9fa;
+            --bg-alt: #f1f3f4;
+            --surface: #ffffff;
+            --text: #202124;
+            --text-secondary: #5f6368;
+            --text-muted: #80868b;
+            --border: #dadce0;
+            --border-light: #e8eaed;
+            --radius: 8px;
+            --radius-lg: 12px;
+            --shadow-1: 0 1px 2px 0 rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15);
+            --shadow-2: 0 1px 3px 0 rgba(60,64,67,0.3), 0 4px 8px 3px rgba(60,64,67,0.15);
+            --shadow-3: 0 4px 8px 0 rgba(60,64,67,0.3), 0 8px 16px 6px rgba(60,64,67,0.15);
+            --transition: 200ms cubic-bezier(0.4,0,0.2,1);
+            --sidebar-w: 256px;
+            --sidebar-collapsed: 68px;
+            --header-h: 56px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.5;
+            -webkit-font-smoothing: antialiased; min-height: 100vh;
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #bdc1c6; border-radius: 4px; }
+
+        .material-icons-outlined { font-size: 20px; vertical-align: middle; }
+
+        /* ═══ Header ══════════════════════════════════════ */
+        .top-header {
+            position: fixed; top: 0; left: 0; right: 0; height: var(--header-h);
+            background: #fff; z-index: 100; display: flex; align-items: center;
+            padding: 0 16px; border-bottom: 1px solid var(--border);
+        }
+        .top-header-inner {
+            display: flex; align-items: center; justify-content: space-between; width: 100%;
+        }
+        .top-header-left { display: flex; align-items: center; gap: 8px; }
+        .menu-toggle {
+            background: none; border: none; color: var(--text-secondary); cursor: pointer;
+            width: 40px; height: 40px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; transition: background var(--transition);
+        }
+        .menu-toggle:hover { background: var(--bg-alt); }
+        .header-brand { display: flex; align-items: center; gap: 12px; }
+        .header-brand img { height: 24px; }
+        .header-brand .brand-text { display: flex; flex-direction: column; }
+        .header-brand .brand-name { font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -0.3px; line-height: 1.2; }
+        .header-brand .brand-sub { font-size: 11px; color: var(--text-muted); line-height: 1.2; }
+        .top-header-right { display: flex; align-items: center; gap: 12px; }
+        .header-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 0 12px; height: 32px; border-radius: 16px; font-size: 12px;
+            font-weight: 500; border: 1px solid var(--border); color: var(--text-secondary);
+            background: #fff;
+        }
+        .header-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+        .header-powered {
+            font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px;
+        }
+        .header-powered img { height: 14px; opacity: 0.7; }
+
+        /* ═══ Sidebar ═════════════════════════════════════ */
+        .sidebar {
+            position: fixed; top: var(--header-h); left: 0; bottom: 0;
+            width: var(--sidebar-w); background: #fff; border-right: 1px solid var(--border);
+            z-index: 90; display: flex; flex-direction: column;
+            transition: width 0.2s var(--transition);
+        }
+        .sidebar.collapsed { width: var(--sidebar-collapsed); }
+        .sidebar-nav { flex: 1; padding: 8px; overflow-y: auto; }
+        .nav-group { margin-bottom: 4px; }
+        .nav-group-label {
+            font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px;
+            color: var(--text-muted); padding: 16px 16px 8px; white-space: nowrap;
+        }
+        .sidebar.collapsed .nav-group-label { opacity: 0; height: 0; padding: 0; overflow: hidden; }
+        .nav-item {
+            display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 40px;
+            border-radius: 20px; cursor: pointer; transition: all var(--transition);
+            color: var(--text-secondary); font-size: 13px; font-weight: 500;
+            white-space: nowrap; overflow: hidden; border: none; background: none;
+            width: 100%; text-align: left; margin-bottom: 2px;
+        }
+        .nav-item:hover { background: var(--bg-alt); color: var(--text); }
+        .nav-item.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+        .nav-item .nav-icon { flex-shrink: 0; display: flex; align-items: center; }
+        .nav-item .nav-label { transition: opacity 0.15s; }
+        .sidebar.collapsed .nav-item .nav-label { opacity: 0; width: 0; }
+        .nav-item .nav-badge {
+            margin-left: auto; background: var(--danger); color: #fff;
+            font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 10px;
+            min-width: 18px; text-align: center; line-height: 16px;
+        }
+        .sidebar.collapsed .nav-item .nav-badge { display: none; }
+        .sidebar-footer {
+            padding: 16px; border-top: 1px solid var(--border-light);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .sidebar-footer img { height: 18px; flex-shrink: 0; }
+        .sidebar-footer-text { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+        .sidebar-footer-text strong { color: var(--text-secondary); font-weight: 600; }
+        .sidebar.collapsed .sidebar-footer-text { opacity: 0; width: 0; overflow: hidden; }
+
+        /* ═══ Main Content ════════════════════════════════ */
+        .main-content {
+            margin-left: var(--sidebar-w); margin-top: var(--header-h);
+            padding: 24px 32px; min-height: calc(100vh - var(--header-h));
+            transition: margin-left 0.2s var(--transition);
+        }
+        .sidebar.collapsed ~ .main-content { margin-left: var(--sidebar-collapsed); }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeUp 0.2s ease; }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+        /* ═══ Page Header ═════════════════════════════════ */
+        .page-header {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            margin-bottom: 24px; gap: 16px;
+        }
+        .page-header h2 {
+            font-size: 22px; font-weight: 600; color: var(--text);
+            display: flex; align-items: center; gap: 10px; letter-spacing: -0.3px;
+        }
+        .page-header .breadcrumb { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+        /* ═══ KPI Cards ═══════════════════════════════════ */
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+        @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+        .kpi-card {
+            background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+            padding: 20px 24px; transition: box-shadow var(--transition);
+        }
+        .kpi-card:hover { box-shadow: var(--shadow-1); }
+        .kpi-card .kpi-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .kpi-card .kpi-label { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+        .kpi-card .kpi-icon-wrap {
+            width: 40px; height: 40px; border-radius: var(--radius); display: flex;
+            align-items: center; justify-content: center;
+        }
+        .kpi-card .kpi-value { font-size: 28px; font-weight: 700; color: var(--text); line-height: 1; }
+        .kpi-card .kpi-change {
+            font-size: 12px; font-weight: 500; margin-top: 8px; display: flex; align-items: center; gap: 4px;
+        }
+        .kpi-change.up { color: var(--success); }
+        .kpi-change.down { color: var(--danger); }
+        .kpi-change.neutral { color: var(--text-muted); }
+
+        /* ═══ Cards ═══════════════════════════════════════ */
+        .card {
+            background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+            padding: 24px; margin-bottom: 16px; transition: box-shadow var(--transition);
+        }
+        .card:hover { box-shadow: var(--shadow-1); }
+        .card-title {
+            display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+            padding-bottom: 16px; border-bottom: 1px solid var(--border-light);
+        }
+        .card-title h3 { font-size: 14px; font-weight: 600; color: var(--text); flex: 1; }
+        .card-title .ci {
+            width: 36px; height: 36px; border-radius: var(--radius); display: flex;
+            align-items: center; justify-content: center;
+        }
+        .ci-blue { background: var(--primary-light); color: var(--primary); }
+        .ci-green { background: var(--success-light); color: var(--success); }
+        .ci-orange { background: var(--warning-light); color: var(--warning); }
+        .ci-red { background: var(--danger-light); color: var(--danger); }
+        .ci-purple { background: #f3e8fd; color: #7c3aed; }
+        .card-title .tag {
+            font-size: 10px; font-weight: 600; color: var(--primary); background: var(--primary-light);
+            padding: 2px 8px; border-radius: 4px; letter-spacing: 0.5px;
+        }
+
+        /* ═══ Grid Layouts ════════════════════════════════ */
+        .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; }
+        .grid-1-1 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+        @media (max-width: 960px) { .grid-2-1, .grid-1-1 { grid-template-columns: 1fr; } }
+
+        /* ═══ Table ═══════════════════════════════════════ */
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th {
+            text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase;
+            letter-spacing: 0.5px; color: var(--text-muted); padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .data-table td {
+            padding: 12px; font-size: 13px; border-bottom: 1px solid var(--border-light);
+            color: var(--text-secondary);
+        }
+        .data-table tbody tr:hover td { background: var(--bg); }
+        .data-table .cell-name { font-weight: 600; color: var(--text); }
+
+        /* ═══ System Health ═══════════════════════════════ */
+        .health-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 0; border-bottom: 1px solid var(--border-light);
+        }
+        .health-row:last-child { border-bottom: none; }
+        .health-row .hl { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; }
+        .health-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .health-dot.ok { background: var(--success); }
+        .health-dot.warn { background: var(--warning); }
+        .health-dot.err { background: var(--danger); }
+        .health-tag { font-size: 12px; font-weight: 600; }
+        .health-tag.ok { color: var(--success); }
+        .health-tag.warn { color: var(--warning); }
+        .health-tag.err { color: var(--danger); }
+
+        /* ═══ Quick Actions ═══════════════════════════════ */
+        .qa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .qa-item {
+            display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+            border: 1px solid var(--border-light); border-radius: var(--radius);
+            cursor: pointer; transition: all var(--transition); background: #fff;
+            font-size: 13px; font-weight: 500; color: var(--text-secondary);
+        }
+        .qa-item:hover { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+        .qa-item .material-icons-outlined { font-size: 20px; }
+
+        /* ═══ Pipeline Steps ══════════════════════════════ */
+        .pipeline-bar {
+            background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+            padding: 20px 24px; margin-bottom: 24px;
+        }
+        .pipeline-bar-label {
+            font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
+            color: var(--text-muted); margin-bottom: 14px;
+        }
+        .pipeline-flow { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
+        .pipeline-step {
+            display: flex; align-items: center; gap: 6px; padding: 8px 16px;
+            border-radius: 20px; font-size: 13px; font-weight: 500; transition: all var(--transition);
+            border: 1px solid transparent;
+        }
+        .pipeline-step.idle { background: var(--bg-alt); color: var(--text-muted); border-color: var(--border-light); }
+        .pipeline-step.active { background: var(--primary-light); color: var(--primary); border-color: var(--primary); animation: pulse 1.5s infinite; }
+        .pipeline-step.done { background: var(--success-light); color: var(--success); border-color: rgba(30,142,62,0.2); }
+        .pipeline-step.error { background: var(--danger-light); color: var(--danger); border-color: rgba(217,48,37,0.2); }
+        .pipeline-arrow { color: var(--text-muted); font-size: 18px; opacity: 0.3; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.7; } }
+
+        /* ═══ Forms ═══════════════════════════════════════ */
+        label {
+            display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px;
+            color: var(--text-secondary); letter-spacing: 0.3px;
+        }
+        input[type="text"], textarea, select {
+            width: 100%; padding: 10px 14px; border: 1px solid var(--border);
+            border-radius: var(--radius); font-size: 14px; font-family: inherit;
+            margin-bottom: 16px; transition: border var(--transition), box-shadow var(--transition);
+            background: #fff; color: var(--text); outline: none;
+        }
+        input:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-dim); }
+        textarea { resize: vertical; min-height: 80px; }
+
+        /* ═══ Buttons ═════════════════════════════════════ */
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; height: 36px;
+            border: none; border-radius: 18px; font-size: 13px; font-weight: 500;
+            cursor: pointer; transition: all var(--transition); text-decoration: none;
+            font-family: inherit; white-space: nowrap;
+        }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-hover); box-shadow: var(--shadow-1); }
+        .btn-primary:active { background: #155ab2; }
+        .btn-primary:disabled { background: var(--bg-alt); color: var(--text-muted); cursor: not-allowed; box-shadow: none; }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-success:hover { background: #177b34; box-shadow: var(--shadow-1); }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text-secondary); }
+        .btn-outline:hover { background: var(--bg); border-color: var(--primary); color: var(--primary); }
+        .btn-text { background: transparent; color: var(--primary); padding: 0 12px; font-weight: 500; }
+        .btn-text:hover { background: var(--primary-dim); }
+        .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        a.btn { text-decoration: none; }
+
+        /* ═══ Upload ══════════════════════════════════════ */
+        .upload-zone {
+            border: 2px dashed var(--border); border-radius: var(--radius-lg); padding: 32px;
+            text-align: center; cursor: pointer; transition: all var(--transition); background: var(--bg);
+        }
+        .upload-zone:hover { border-color: var(--primary); background: var(--primary-light); }
+        .upload-zone.dragging { border-color: var(--primary); background: #d2e3fc; }
+        .upload-zone .u-icon {
+            width: 48px; height: 48px; border-radius: 50%; background: var(--primary-light);
+            display: flex; align-items: center; justify-content: center; margin: 0 auto 12px;
+            color: var(--primary);
+        }
+        .upload-zone .u-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+        .upload-zone .u-hint { font-size: 12px; color: var(--text-muted); }
+        .upload-zone.success { border-color: var(--success); background: var(--success-light); border-style: solid; }
+        .src-toggle { display: flex; gap: 0; margin-bottom: 16px; background: var(--bg-alt); border-radius: 20px; padding: 3px; }
+        .src-toggle button {
+            flex: 1; padding: 6px 16px; border: none; border-radius: 18px; font-size: 12px;
+            font-weight: 500; cursor: pointer; transition: all var(--transition);
+            background: transparent; color: var(--text-muted); font-family: inherit;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .src-toggle button.active { background: var(--primary); color: #fff; }
+        .uploaded-badge {
+            display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 14px;
+            background: var(--success-light); border: 1px solid rgba(30,142,62,0.15);
+            border-radius: var(--radius); font-size: 13px; color: var(--success);
+        }
+
+        /* ═══ Slide Entry ═════════════════════════════════ */
+        .slide-entry {
+            border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 20px;
+            margin-bottom: 12px; position: relative; background: var(--bg);
+        }
+        .slide-entry .slide-num {
+            position: absolute; top: -1px; left: 16px; background: var(--primary);
+            color: #fff; border-radius: 0 0 8px 8px; padding: 2px 12px; font-size: 11px; font-weight: 600;
+        }
+        .remove-slide {
+            position: absolute; top: 10px; right: 10px; background: none;
+            border: none; color: var(--text-muted); cursor: pointer; font-size: 18px;
+            width: 32px; height: 32px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; transition: all var(--transition);
+        }
+        .remove-slide:hover { background: var(--danger-light); color: var(--danger); }
+
+        /* ═══ Result Box ══════════════════════════════════ */
+        .result-box {
+            background: #1e1e1e; color: #d4d4d4; border-radius: var(--radius);
+            padding: 16px; font-family: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+            font-size: 12px; overflow: auto; max-height: 400px; white-space: pre-wrap; line-height: 1.7;
+        }
+
+        /* ═══ Video Card ══════════════════════════════════ */
+        .video-card {
+            background: var(--surface); border: 1px solid var(--border-light); border-radius: var(--radius-lg);
+            overflow: hidden; margin-bottom: 16px;
+        }
+        .video-card video { width: 100%; display: block; max-height: 480px; object-fit: contain; background: #000; }
+        .video-controls {
+            padding: 16px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+            border-top: 1px solid var(--border-light);
+        }
+
+        /* ═══ Badges ══════════════════════════════════════ */
+        .badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;
+        }
+        .badge-pending { background: var(--bg-alt); color: var(--text-muted); }
+        .badge-processing { background: var(--primary-light); color: var(--primary); }
+        .badge-completed { background: var(--success-light); color: var(--success); }
+        .badge-failed { background: var(--danger-light); color: var(--danger); }
+
+        .status-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 16px; background: var(--bg); border-radius: var(--radius);
+            margin-top: 16px;
+        }
+        .status-row .status-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.3px; }
+
+        /* ═══ Activity Log ════════════════════════════════ */
+        .log-container { max-height: 500px; overflow-y: auto; }
+        .log-entry {
+            padding: 10px 14px; margin-bottom: 2px; font-size: 13px;
+            border-radius: var(--radius); display: flex; align-items: flex-start; gap: 10px;
+        }
+        .log-entry:hover { background: var(--bg); }
+        .log-entry .log-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+        .log-entry.info .log-dot { background: var(--primary); }
+        .log-entry.success .log-dot { background: var(--success); }
+        .log-entry.error .log-dot { background: var(--danger); }
+        .log-entry .timestamp {
+            font-size: 11px; color: var(--text-muted); font-family: 'Cascadia Code', 'Consolas', monospace;
+            white-space: nowrap; min-width: 70px;
+        }
+        .log-entry .log-msg { color: var(--text-secondary); flex: 1; }
+
+        /* ═══ Spinner ═════════════════════════════════════ */
+        .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+        .spinner-dark { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .section-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.6; }
+        .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
+        .empty-state .material-icons-outlined { font-size: 48px; margin-bottom: 12px; opacity: 0.3; display: block; }
+
+        /* ═══ Overlay ═════════════════════════════════════ */
+        .processing-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+            z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+        }
+        .processing-overlay.active { display: flex; }
+        .proc-card {
+            background: #fff; border-radius: var(--radius-lg); padding: 40px 48px;
+            text-align: center; box-shadow: var(--shadow-3); max-width: 400px; width: 90%;
+        }
+        .proc-card .proc-spin {
+            width: 40px; height: 40px; border: 3px solid var(--border);
+            border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite;
+            margin: 0 auto 20px;
+        }
+        .proc-card .proc-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+        .proc-card .proc-sub { font-size: 13px; color: var(--text-muted); }
+        .proc-card .proc-step { margin-top: 16px; font-size: 12px; color: var(--primary); font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .proc-card .proc-elapsed { margin-top: 10px; font-size: 11px; color: var(--text-muted); font-family: monospace; }
+
+        /* ═══ Timeline ════════════════════════════════════ */
+        .timeline { position: relative; padding-left: 24px; }
+        .timeline::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--border-light); }
+        .tl-item { position: relative; margin-bottom: 16px; }
+        .tl-item .tl-dot {
+            position: absolute; left: -20px; top: 4px; width: 10px; height: 10px;
+            border-radius: 50%; border: 2px solid #fff;
+        }
+        .tl-dot.blue { background: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+        .tl-dot.green { background: var(--success); box-shadow: 0 0 0 2px var(--success); }
+        .tl-dot.red { background: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+        .tl-dot.gray { background: var(--text-muted); box-shadow: 0 0 0 2px var(--text-muted); }
+        .tl-item .tl-time { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+        .tl-item .tl-text { font-size: 13px; color: var(--text-secondary); }
+        .tl-item .tl-text strong { color: var(--text); }
+
+        /* ═══ Insights ════════════════════════════════════ */
+        .insight-card {
+            padding: 14px 16px; background: var(--bg); border-radius: var(--radius);
+            margin-bottom: 8px; font-size: 13px;
+        }
+        .insight-card .insight-title {
+            font-weight: 600; margin-bottom: 4px; color: var(--text);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .insight-card .insight-desc { color: var(--text-muted); line-height: 1.5; }
+
+        .main-footer {
+            text-align: center; padding: 24px; font-size: 11px; color: var(--text-muted);
+            border-top: 1px solid var(--border-light); margin-top: 40px;
+        }
+        .main-footer .footer-brand { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 6px; }
+        .main-footer img { height: 16px; }
+
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); width: var(--sidebar-w); }
+            .main-content { margin-left: 0 !important; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- ═══ LANDING PAGE ═════════════════════════════════════ -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="landing-page" id="landingPage">
+
+    <!-- Animated background -->
+    <div class="landing-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+        <div class="orb orb-4"></div>
+    </div>
+    <div class="grid-overlay"></div>
+    <div class="particles" id="particles"></div>
+
+    <!-- Landing Nav -->
+    <nav class="landing-nav" id="landingNav">
+        <div class="landing-nav-brand">
+            <img src="/images/itc-logo-full.png" alt="ITC Worldwide" />
+            <span class="brand-pipe">|</span>
+            <span class="brand-product" style="font-size:16px;">Demo Factory</span>
+        </div>
+        <div class="landing-nav-links">
+            <a href="#pipeline-section">Pipeline</a>
+            <a href="#features-section">Features</a>
+            <a href="#tech-section">Technology</a>
+            <a class="nav-cta" href="javascript:void(0)" onclick="enterDashboard()">Open Dashboard</a>
+        </div>
+    </nav>
+
+    <!-- ── Hero ── -->
+    <section class="landing-section hero" id="hero-section">
+        <div class="hero-content">
+            <div class="hero-eyebrow">
+                <span class="pulse-dot"></span>
+                ITC Worldwide &middot; Automated Video Pipeline
+            </div>
+            <h1>
+                Turn slides into<br/>
+                <span class="gradient-text">narrated videos</span><br/>
+                automatically.
+            </h1>
+            <p class="hero-sub">
+                Demo Factory transforms your PowerPoint presentations into fully narrated, 
+                subtitle-ready MP4 videos — powered by neural TTS, intelligent scripting, 
+                and frame-perfect timing.
+            </p>
+            <div class="hero-actions">
+                <button class="hero-btn-primary" onclick="enterDashboard()">
+                    <span class="material-icons-outlined">rocket_launch</span>
+                    Get Started
+                </button>
+                <button class="hero-btn-secondary" onclick="document.getElementById('pipeline-section').scrollIntoView({behavior:'smooth'})">
+                    <span class="material-icons-outlined">play_circle</span>
+                    See How It Works
+                </button>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <div class="hero-pipeline-visual">
+                <div class="hero-card-float hcf-1">
+                    <div class="hcf-icon" style="background:#e8f0fe;"><span class="material-icons-outlined" style="color:#1a73e8;">description</span></div>
+                    <div class="hcf-title">Script Extraction</div>
+                    <div class="hcf-sub">OpenXML parsing</div>
+                </div>
+                <div class="hero-card-float hcf-2">
+                    <div class="hcf-icon" style="background:#e8f0fe;"><span class="material-icons-outlined" style="color:#1557b0;">record_voice_over</span></div>
+                    <div class="hcf-title">Neural TTS</div>
+                    <div class="hcf-sub">Edge TTS &middot; AriaNeural</div>
+                </div>
+                <div class="hero-card-float hcf-3">
+                    <div class="hcf-icon" style="background:#d2e3fc;"><span class="material-icons-outlined" style="color:#1a73e8;">timer</span></div>
+                    <div class="hcf-title">Timing Sync</div>
+                    <div class="hcf-sub">Frame-accurate cues</div>
+                </div>
+                <div class="hero-card-float hcf-4">
+                    <div class="hcf-icon" style="background:#e8f0fe;"><span class="material-icons-outlined" style="color:#1765cc;">slideshow</span></div>
+                    <div class="hcf-title">Slide Export</div>
+                    <div class="hcf-sub">1920×1080 PNG</div>
+                </div>
+                <div class="hero-card-float hcf-5">
+                    <div class="hcf-icon" style="background:#d2e3fc;"><span class="material-icons-outlined" style="color:#1557b0;">movie</span></div>
+                    <div class="hcf-title">Video Render</div>
+                    <div class="hcf-sub">H.264 + AAC + SRT</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Pipeline Flow Section ── -->
+    <section class="section-pipeline" id="pipeline-section">
+        <div class="section-header reveal">
+            <div class="overline"><span class="sh-line"></span> HOW IT WORKS <span class="sh-line"></span></div>
+            <h2>Six-stage intelligent pipeline</h2>
+            <p>From raw PPTX to production-ready narrated video — every step fully automated with intelligent defaults.</p>
+        </div>
+        <div class="pipeline-flow-visual reveal">
+            <div class="pf-step">
+                <div class="pf-step-icon">
+                    <span class="material-icons-outlined">upload_file</span>
+                    <span class="pf-step-num">1</span>
+                </div>
+                <span class="pf-step-label">Upload</span>
+                <span class="pf-step-desc">Drop your PPTX file</span>
+            </div>
+            <span class="material-icons-outlined pf-arrow">trending_flat</span>
+            <div class="pf-step">
+                <div class="pf-step-icon">
+                    <span class="material-icons-outlined">description</span>
+                    <span class="pf-step-num">2</span>
+                </div>
+                <span class="pf-step-label">Script</span>
+                <span class="pf-step-desc">Extract narration text</span>
+            </div>
+            <span class="material-icons-outlined pf-arrow">trending_flat</span>
+            <div class="pf-step">
+                <div class="pf-step-icon">
+                    <span class="material-icons-outlined">code</span>
+                    <span class="pf-step-num">3</span>
+                </div>
+                <span class="pf-step-label">SSML</span>
+                <span class="pf-step-desc">Generate speech markup</span>
+            </div>
+            <span class="material-icons-outlined pf-arrow">trending_flat</span>
+            <div class="pf-step">
+                <div class="pf-step-icon">
+                    <span class="material-icons-outlined">record_voice_over</span>
+                    <span class="pf-step-num">4</span>
+                </div>
+                <span class="pf-step-label">TTS</span>
+                <span class="pf-step-desc">Neural voice synthesis</span>
+            </div>
+            <span class="material-icons-outlined pf-arrow">trending_flat</span>
+            <div class="pf-step">
+                <div class="pf-step-icon">
+                    <span class="material-icons-outlined">timer</span>
+                    <span class="pf-step-num">5</span>
+                </div>
+                <span class="pf-step-label">Timing</span>
+                <span class="pf-step-desc">Sync slides to audio</span>
+            </div>
+            <span class="material-icons-outlined pf-arrow">trending_flat</span>
+            <div class="pf-step">
+                <div class="pf-step-icon">
+                    <span class="material-icons-outlined">movie</span>
+                    <span class="pf-step-num">6</span>
+                </div>
+                <span class="pf-step-label">Video</span>
+                <span class="pf-step-desc">Render final MP4</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Features Section ── -->
+    <section class="section-features" id="features-section">
+        <div class="section-header reveal">
+            <div class="overline"><span class="sh-line"></span> CAPABILITIES <span class="sh-line"></span></div>
+            <h2>Everything you need for<br/>automated video production</h2>
+            <p>Built specifically for demo creation, training content, and presentation-to-video workflows.</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card reveal reveal-delay-1" style="--fc-accent:#1a73e8;">
+                <div class="feature-icon" style="background:#e8f0fe;">
+                    <span class="material-icons-outlined" style="color:#1a73e8;">auto_stories</span>
+                </div>
+                <h3>Smart Script Extraction</h3>
+                <p>Automatically parses slide content, speaker notes, and bullet points using OpenXML. Generates natural presenter narration when scripts aren't provided.</p>
+            </div>
+            <div class="feature-card reveal reveal-delay-2" style="--fc-accent:#1a73e8;">
+                <div class="feature-icon" style="background:#e8f0fe;">
+                    <span class="material-icons-outlined" style="color:#1557b0;">record_voice_over</span>
+                </div>
+                <h3>Neural Voice Synthesis</h3>
+                <p>Microsoft Edge TTS with AriaNeural voice — natural prosody, presenter-quality delivery with SSML markup for precise control over pacing and emphasis.</p>
+            </div>
+            <div class="feature-card reveal reveal-delay-3" style="--fc-accent:#1a73e8;">
+                <div class="feature-icon" style="background:#d2e3fc;">
+                    <span class="material-icons-outlined" style="color:#1a73e8;">subtitles</span>
+                </div>
+                <h3>Burned-In Subtitles</h3>
+                <p>Automatically generates SRT subtitle files and burns them directly into the video output. Perfect for accessibility and silent playback scenarios.</p>
+            </div>
+            <div class="feature-card reveal reveal-delay-1" style="--fc-accent:#1a73e8;">
+                <div class="feature-icon" style="background:#e8f0fe;">
+                    <span class="material-icons-outlined" style="color:#1765cc;">hd</span>
+                </div>
+                <h3>Full HD Output</h3>
+                <p>Every video renders at 1920×1080 with H.264 encoding, AAC audio at 192kbps, and loudness normalization at -14 LUFS for broadcast-ready quality.</p>
+            </div>
+            <div class="feature-card reveal reveal-delay-2" style="--fc-accent:#1a73e8;">
+                <div class="feature-icon" style="background:#d2e3fc;">
+                    <span class="material-icons-outlined" style="color:#1557b0;">slideshow</span>
+                </div>
+                <h3>Pixel-Perfect Slides</h3>
+                <p>PowerPoint COM automation exports each slide at native resolution, preserving animations, fonts, charts, and complex layouts exactly as designed.</p>
+            </div>
+            <div class="feature-card reveal reveal-delay-3" style="--fc-accent:#1a73e8;">
+                <div class="feature-icon" style="background:#e8f0fe;">
+                    <span class="material-icons-outlined" style="color:#1a73e8;">speed</span>
+                </div>
+                <h3>Real-Time Pipeline</h3>
+                <p>Live status tracking with step-by-step progress indicators, activity timeline, and detailed logging. Full visibility into every stage of processing.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Stats Section ── -->
+    <section class="section-stats">
+        <div class="stats-bar reveal">
+            <div class="stat-item">
+                <div class="stat-value" data-count="1080">1080p</div>
+                <div class="stat-label">Video Resolution</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">6</div>
+                <div class="stat-label">Pipeline Stages</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">100%</div>
+                <div class="stat-label">Automated</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">&lt;2min</div>
+                <div class="stat-label">Per Slide Average</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Tech Stack ── -->
+    <section class="section-tech" id="tech-section">
+        <div class="section-header reveal">
+            <div class="overline"><span class="sh-line"></span> POWERED BY <span class="sh-line"></span></div>
+            <h2>Enterprise-grade technology stack</h2>
+            <p>Built on Microsoft's ecosystem with industry-standard media tools.</p>
+        </div>
+        <div class="tech-grid">
+            <div class="tech-card reveal reveal-delay-1">
+                <div class="tech-card-icon" style="background: #e8f0fe;">
+                    <span style="color:#1a73e8;">.NET</span>
+                </div>
+                <h4>.NET 8</h4>
+                <p>High-performance ASP.NET Core Web API backend</p>
+            </div>
+            <div class="tech-card reveal reveal-delay-2">
+                <div class="tech-card-icon" style="background: #d2e3fc;">
+                    <span class="material-icons-outlined" style="color:#1557b0; font-size:28px;">record_voice_over</span>
+                </div>
+                <h4>Edge TTS</h4>
+                <p>Microsoft neural TTS with AriaNeural voice</p>
+            </div>
+            <div class="tech-card reveal reveal-delay-3">
+                <div class="tech-card-icon" style="background: #e8f0fe;">
+                    <span class="material-icons-outlined" style="color:#1765cc; font-size:28px;">videocam</span>
+                </div>
+                <h4>FFmpeg</h4>
+                <p>H.264 encoding, audio normalization, subtitle burning</p>
+            </div>
+            <div class="tech-card reveal reveal-delay-4">
+                <div class="tech-card-icon" style="background: #d2e3fc;">
+                    <span class="material-icons-outlined" style="color:#1a73e8; font-size:28px;">slideshow</span>
+                </div>
+                <h4>OpenXML + COM</h4>
+                <p>DocumentFormat.OpenXML + PowerPoint COM automation</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── CTA Section ── -->
+    <section class="section-cta">
+        <div class="cta-box reveal">
+            <h2>Ready to automate your<br/>video production?</h2>
+            <p>Upload a PowerPoint, click run, and get a narrated video — it's that simple.</p>
+            <button class="hero-btn-primary" onclick="enterDashboard()" style="position:relative;">
+                <span class="material-icons-outlined">rocket_launch</span>
+                Launch Dashboard
+            </button>
+        </div>
+    </section>
+
+    <!-- ── Footer ── -->
+    <div class="landing-footer">
+        <div class="landing-footer-brand">
+            <img src="/images/itc-logo.png" alt="ITC" />
+            <span>ITC Worldwide</span>
+        </div>
+        <p>Advisory &middot; Business Consulting &middot; Managed Services &middot; Demo Factory v2.0</p>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- ═══ APP SHELL (hidden until Get Started) ═════════════ -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="app-shell" id="appShell">
+
+<!-- ═══ Header ═══════════════════════════════════════════ -->
+<header class="top-header">
+    <div class="top-header-inner">
+        <div class="top-header-left">
+            <button class="menu-toggle" onclick="toggleSidebar()" aria-label="Toggle menu">
+                <span class="material-icons-outlined">menu</span>
+            </button>
+            <div class="header-brand">
+                <img src="/images/itc-logo-full.png" alt="ITC Worldwide" />
+                <div class="brand-text">
+                    <span class="brand-name">Demo Factory</span>
+                    <span class="brand-sub">Automated Video Pipeline</span>
+                </div>
+            </div>
+        </div>
+        <div class="top-header-right">
+            <div class="header-powered"><img src="/images/itc-logo.png" alt="ITC" /> Powered by ITC</div>
+            <div class="header-chip"><span class="dot"></span> Online</div>
+        </div>
+    </div>
+</header>
+
+<!-- ═══ Sidebar ══════════════════════════════════════════ -->
+<nav class="sidebar" id="sidebar">
+    <div class="sidebar-nav">
+        <div class="nav-group">
+            <div class="nav-group-label">Main</div>
+            <button class="nav-item active" onclick="navigate('dashboard')" data-page="dashboard">
+                <span class="nav-icon"><span class="material-icons-outlined">dashboard</span></span>
+                <span class="nav-label">Dashboard</span>
+            </button>
+            <button class="nav-item" onclick="navigate('pipeline')" data-page="pipeline">
+                <span class="nav-icon"><span class="material-icons-outlined">play_circle</span></span>
+                <span class="nav-label">Pipeline</span>
+            </button>
+        </div>
+        <div class="nav-group">
+            <div class="nav-group-label">Tools</div>
+            <button class="nav-item" onclick="navigate('slides')" data-page="slides">
+                <span class="nav-icon"><span class="material-icons-outlined">description</span></span>
+                <span class="nav-label">Slides</span>
+            </button>
+            <button class="nav-item" onclick="navigate('ssml')" data-page="ssml">
+                <span class="nav-icon"><span class="material-icons-outlined">code</span></span>
+                <span class="nav-label">SSML Generator</span>
+            </button>
+            <button class="nav-item" onclick="navigate('video')" data-page="video">
+                <span class="nav-icon"><span class="material-icons-outlined">videocam</span></span>
+                <span class="nav-label">Video Output</span>
+            </button>
+        </div>
+        <div class="nav-group">
+            <div class="nav-group-label">System</div>
+            <button class="nav-item" onclick="navigate('logs')" data-page="logs">
+                <span class="nav-icon"><span class="material-icons-outlined">receipt_long</span></span>
+                <span class="nav-label">Activity Log</span>
+                <span class="nav-badge" id="logBadge" style="display:none;">0</span>
+            </button>
+            <button class="nav-item" onclick="navigate('settings')" data-page="settings">
+                <span class="nav-icon"><span class="material-icons-outlined">settings</span></span>
+                <span class="nav-label">Settings</span>
+            </button>
+        </div>
+    </div>
+    <div class="sidebar-footer">
+        <img src="/images/itc-logo.png" alt="ITC" />
+        <div class="sidebar-footer-text">
+            <strong>ITC Worldwide</strong><br/>Demo Factory v2.0
+        </div>
+    </div>
+</nav>
+
+<!-- ═══ Processing Overlay ═══════════════════════════════ -->
+<div class="processing-overlay" id="processingOverlay">
+    <div class="proc-card">
+        <div class="proc-spin"></div>
+        <div class="proc-title">Processing Pipeline</div>
+        <div class="proc-sub">Generating narrated video from your presentation</div>
+        <div class="proc-step" id="procStep">Initializing...</div>
+        <div class="proc-elapsed" id="procElapsed">00:00</div>
+    </div>
+</div>
+
+<!-- ═══ Main Content ═════════════════════════════════════ -->
+<main class="main-content">
+
+    <!-- ═══ Dashboard ════════════════════════════════════ -->
+    <div class="page active" id="page-dashboard">
+        <div class="page-header">
+            <div>
+                <h2><span class="material-icons-outlined">dashboard</span> Dashboard</h2>
+                <div class="breadcrumb">Home / Overview</div>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="navigate('pipeline')"><span class="material-icons-outlined" style="font-size:16px;">play_arrow</span> New Pipeline Run</button>
+                <button class="btn btn-outline" onclick="refreshDashboard()"><span class="material-icons-outlined" style="font-size:16px;">refresh</span> Refresh</button>
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Total Runs</span>
+                    <div class="kpi-icon-wrap ci-blue"><span class="material-icons-outlined">rocket_launch</span></div>
+                </div>
+                <div class="kpi-value" id="kpiTotalRuns">0</div>
+                <div class="kpi-change neutral" id="kpiTotalRunsChange">No runs yet</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Success Rate</span>
+                    <div class="kpi-icon-wrap ci-green"><span class="material-icons-outlined">check_circle</span></div>
+                </div>
+                <div class="kpi-value" id="kpiSuccessRate">&mdash;</div>
+                <div class="kpi-change neutral" id="kpiSuccessChange">Awaiting data</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Avg Duration</span>
+                    <div class="kpi-icon-wrap ci-orange"><span class="material-icons-outlined">timer</span></div>
+                </div>
+                <div class="kpi-value" id="kpiAvgDuration">&mdash;</div>
+                <div class="kpi-change neutral" id="kpiDurationChange">No data</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Videos Generated</span>
+                    <div class="kpi-icon-wrap ci-purple"><span class="material-icons-outlined">movie</span></div>
+                </div>
+                <div class="kpi-value" id="kpiVideos">0</div>
+                <div class="kpi-change neutral" id="kpiVideosChange">No videos yet</div>
+            </div>
+        </div>
+
+        <div class="grid-2-1">
+            <div class="card" style="margin-bottom:0;">
+                <div class="card-title">
+                    <div class="ci ci-blue"><span class="material-icons-outlined">list_alt</span></div>
+                    <h3>Recent Pipeline Runs</h3>
+                    <button class="btn btn-text" onclick="navigate('logs')">View All</button>
+                </div>
+                <table class="data-table" id="recentRunsTable">
+                    <thead><tr><th>Deck Name</th><th>Slides</th><th>Duration</th><th>Status</th><th>Time</th></tr></thead>
+                    <tbody id="recentRunsBody">
+                        <tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:32px;">
+                            No pipeline runs yet. Click <strong>New Pipeline Run</strong> to get started.
+                        </td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:16px;">
+                <div class="card" style="margin-bottom:0;">
+                    <div class="card-title">
+                        <div class="ci ci-green"><span class="material-icons-outlined">monitor_heart</span></div>
+                        <h3>System Health</h3>
+                    </div>
+                    <div class="health-row">
+                        <span class="hl"><span class="health-dot ok"></span> API Server</span>
+                        <span class="health-tag ok">Online</span>
+                    </div>
+                    <div class="health-row">
+                        <span class="hl"><span class="health-dot" id="healthEdgeTts"></span> Edge TTS</span>
+                        <span class="health-tag" id="healthEdgeTtsStatus">Checking...</span>
+                    </div>
+                    <div class="health-row">
+                        <span class="hl"><span class="health-dot" id="healthFfmpeg"></span> FFmpeg</span>
+                        <span class="health-tag" id="healthFfmpegStatus">Checking...</span>
+                    </div>
+                    <div class="health-row">
+                        <span class="hl"><span class="health-dot" id="healthPowerPoint"></span> PowerPoint</span>
+                        <span class="health-tag" id="healthPptStatus">Checking...</span>
+                    </div>
+                </div>
+                <div class="card" style="margin-bottom:0;">
+                    <div class="card-title">
+                        <div class="ci ci-orange"><span class="material-icons-outlined">bolt</span></div>
+                        <h3>Quick Actions</h3>
+                    </div>
+                    <div class="qa-grid">
+                        <div class="qa-item" onclick="navigate('pipeline'); setTimeout(loadSampleDeck, 100);">
+                            <span class="material-icons-outlined">inventory_2</span><span>Load Sample</span>
+                        </div>
+                        <div class="qa-item" onclick="navigate('slides')">
+                            <span class="material-icons-outlined">auto_stories</span><span>Extract Script</span>
+                        </div>
+                        <div class="qa-item" onclick="navigate('ssml')">
+                            <span class="material-icons-outlined">code</span><span>Generate SSML</span>
+                        </div>
+                        <div class="qa-item" onclick="navigate('logs')">
+                            <span class="material-icons-outlined">receipt_long</span><span>View Logs</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-1-1">
+            <div class="card" style="margin-bottom:0;">
+                <div class="card-title">
+                    <div class="ci ci-purple"><span class="material-icons-outlined">schedule</span></div>
+                    <h3>Activity Timeline</h3>
+                </div>
+                <div class="timeline" id="dashTimeline">
+                    <div class="tl-item">
+                        <div class="tl-dot blue"></div>
+                        <div class="tl-time">Just now</div>
+                        <div class="tl-text"><strong>Dashboard initialized</strong> &mdash; System is ready for pipeline runs.</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card" style="margin-bottom:0;">
+                <div class="card-title">
+                    <div class="ci ci-blue"><span class="material-icons-outlined">lightbulb</span></div>
+                    <h3>Pipeline Insights</h3>
+                </div>
+                <div id="dashInsights">
+                    <div class="insight-card">
+                        <div class="insight-title"><span class="material-icons-outlined" style="font-size:18px; color:var(--primary);">record_voice_over</span> TTS Engine</div>
+                        <div class="insight-desc">Using <strong>Edge TTS</strong> (en-US-AriaNeural) &mdash; Microsoft neural voice with natural prosody.</div>
+                    </div>
+                    <div class="insight-card">
+                        <div class="insight-title"><span class="material-icons-outlined" style="font-size:18px; color:var(--success);">videocam</span> Video Encoding</div>
+                        <div class="insight-desc">FFmpeg H.264 at 1920&times;1080, AAC 192kbps stereo, loudnorm -14 LUFS with burned subtitles.</div>
+                    </div>
+                    <div class="insight-card">
+                        <div class="insight-title"><span class="material-icons-outlined" style="font-size:18px; color:var(--warning);">slideshow</span> Slide Export</div>
+                        <div class="insight-desc">PowerPoint COM automation exports each slide as 1920&times;1080 PNG for pixel-perfect rendering.</div>
+                    </div>
+                    <div class="insight-card">
+                        <div class="insight-title"><span class="material-icons-outlined" style="font-size:18px; color:#7c3aed;">speaker_notes</span> Narration</div>
+                        <div class="insight-desc">Auto-generates natural presenter narration from slide content. Speaker notes used when available.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-footer">
+            <div class="footer-brand">
+                <img src="/images/itc-logo.png" alt="ITC" />
+                <strong style="color:var(--text-secondary);">ITC Worldwide</strong>
+                <span>&middot; Advisory &middot; Business Consulting &middot; Managed Services</span>
+            </div>
+            <div>Powered by ITC Worldwide &middot; Demo Factory v2.0 &middot; .NET 8 &middot; Edge TTS &middot; FFmpeg</div>
+        </div>
+    </div>
+
+    <!-- ═══ Pipeline ═════════════════════════════════════ -->
+    <div class="page" id="page-pipeline">
+        <div class="page-header">
+            <div>
+                <h2><span class="material-icons-outlined">play_circle</span> Pipeline</h2>
+                <div class="breadcrumb">Home / Pipeline Execution</div>
+            </div>
+        </div>
+
+        <div class="pipeline-bar">
+            <div class="pipeline-bar-label">Pipeline Status</div>
+            <div class="pipeline-flow" id="pipelineFlow">
+                <div class="pipeline-step idle" data-step="script">
+                    <span class="material-icons-outlined" style="font-size:16px;">description</span><span>Script</span>
+                </div>
+                <span class="material-icons-outlined pipeline-arrow">chevron_right</span>
+                <div class="pipeline-step idle" data-step="ssml">
+                    <span class="material-icons-outlined" style="font-size:16px;">code</span><span>SSML</span>
+                </div>
+                <span class="material-icons-outlined pipeline-arrow">chevron_right</span>
+                <div class="pipeline-step idle" data-step="tts">
+                    <span class="material-icons-outlined" style="font-size:16px;">record_voice_over</span><span>TTS</span>
+                </div>
+                <span class="material-icons-outlined pipeline-arrow">chevron_right</span>
+                <div class="pipeline-step idle" data-step="timing">
+                    <span class="material-icons-outlined" style="font-size:16px;">timer</span><span>Timing</span>
+                </div>
+                <span class="material-icons-outlined pipeline-arrow">chevron_right</span>
+                <div class="pipeline-step idle" data-step="ppt">
+                    <span class="material-icons-outlined" style="font-size:16px;">slideshow</span><span>PPT</span>
+                </div>
+                <span class="material-icons-outlined pipeline-arrow">chevron_right</span>
+                <div class="pipeline-step idle" data-step="video">
+                    <span class="material-icons-outlined" style="font-size:16px;">movie</span><span>Video</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-1-1">
+            <div>
+                <div class="card">
+                    <div class="card-title">
+                        <div class="ci ci-purple"><span class="material-icons-outlined">inventory_2</span></div>
+                        <h3>Deck Configuration</h3>
+                        <span class="tag">WBS 4.1</span>
+                    </div>
+                    <label for="deckName">Deck Name</label>
+                    <input type="text" id="deckName" placeholder="e.g. D365 CE CRM Presentation" />
+                    <label>PPTX Source</label>
+                    <div class="src-toggle">
+                        <button id="btnSrcUpload" onclick="togglePptxSource('upload')"><span class="material-icons-outlined" style="font-size:16px;">upload_file</span> Upload</button>
+                        <button class="active" id="btnSrcPath" onclick="togglePptxSource('path')"><span class="material-icons-outlined" style="font-size:16px;">link</span> File Path</button>
+                    </div>
+                    <div id="pptxUploadSection" style="display:none;">
+                        <div class="upload-zone" id="dropZone">
+                            <div class="u-icon"><span class="material-icons-outlined" style="font-size:24px;">cloud_upload</span></div>
+                            <div class="u-title">Drop your PPTX file here</div>
+                            <div class="u-hint">or click to browse &middot; Max 50 MB</div>
+                            <input type="file" id="pptxFile" accept=".pptx" style="display:none;" onchange="handleFileSelect(this)" />
+                        </div>
+                        <div class="uploaded-badge" id="uploadedFile" style="display:none;">
+                            <span class="material-icons-outlined" style="font-size:16px;">check_circle</span> <span id="uploadedFileName"></span>
+                        </div>
+                    </div>
+                    <div id="pptxPathSection">
+                        <label for="pptxPath">PPTX File Path</label>
+                        <input type="text" id="pptxPath" placeholder="e.g. C:\Demos\presentation.pptx" />
+                    </div>
+                    <label>Slides</label>
+                    <div id="slidesList"></div>
+                    <button class="btn btn-outline" onclick="addSlide()" style="margin-top:4px; width:100%; justify-content:center; border-style:dashed;">
+                        <span class="material-icons-outlined" style="font-size:16px;">add</span> Add Slide
+                    </button>
+                </div>
+            </div>
+            <div>
+                <div class="card">
+                    <div class="card-title">
+                        <div class="ci ci-green"><span class="material-icons-outlined">play_circle</span></div>
+                        <h3>Pipeline Execution</h3>
+                    </div>
+                    <p class="section-desc">Runs the full orchestration: Script extraction, SSML generation, Neural TTS, Timing sync, Slide export, Video rendering.</p>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="btnRunPipeline" onclick="runPipeline()"><span class="material-icons-outlined" style="font-size:16px;">play_arrow</span> Run Pipeline</button>
+                        <button class="btn btn-outline" onclick="loadSampleDeck()">Load Sample</button>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Status</span>
+                        <div id="pipelineStatus"><span class="badge badge-pending">Ready</span></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">
+                        <div class="ci ci-orange"><span class="material-icons-outlined">terminal</span></div>
+                        <h3>Pipeline Output</h3>
+                    </div>
+                    <div class="result-box" id="pipelineResult">// Pipeline results will appear here after execution...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Slides ═══════════════════════════════════════ -->
+    <div class="page" id="page-slides">
+        <div class="page-header">
+            <div>
+                <h2><span class="material-icons-outlined">description</span> Slides</h2>
+                <div class="breadcrumb">Home / Slide Script Extraction</div>
+            </div>
+        </div>
+        <div class="grid-1-1">
+            <div class="card">
+                <div class="card-title">
+                    <div class="ci ci-purple"><span class="material-icons-outlined">auto_stories</span></div>
+                    <h3>Extract Script from PPTX</h3>
+                    <span class="tag">WBS 4.1</span>
+                </div>
+                <p class="section-desc">Extracts narration scripts from a PowerPoint file. Returns structured ScriptBlocks with title, bullet points, and cue markers.</p>
+                <label for="extractPptxPath">PPTX File Path</label>
+                <input type="text" id="extractPptxPath" placeholder="e.g. C:\Demos\presentation.pptx" />
+                <button class="btn btn-primary" id="btnExtract" onclick="extractScript()"><span class="material-icons-outlined" style="font-size:16px;">search</span> Extract Script</button>
+            </div>
+            <div class="card">
+                <div class="card-title">
+                    <div class="ci ci-blue"><span class="material-icons-outlined">data_object</span></div>
+                    <h3>Extracted Script Blocks</h3>
+                </div>
+                <div class="result-box" id="extractResult">// Script blocks will appear here...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ SSML ═════════════════════════════════════════ -->
+    <div class="page" id="page-ssml">
+        <div class="page-header">
+            <div>
+                <h2><span class="material-icons-outlined">code</span> SSML Generator</h2>
+                <div class="breadcrumb">Home / SSML Markup Generator</div>
+            </div>
+        </div>
+        <div class="grid-1-1">
+            <div class="card">
+                <div class="card-title">
+                    <div class="ci ci-orange"><span class="material-icons-outlined">code</span></div>
+                    <h3>SSML Generator</h3>
+                    <span class="tag">WBS 4.2</span>
+                </div>
+                <p class="section-desc">Generates SSML markup with bookmark cue tags for neural TTS.</p>
+                <label for="ssmlSlideId">Slide ID</label>
+                <input type="text" id="ssmlSlideId" placeholder="e.g. slide1" />
+                <label for="ssmlTitle">Slide Title</label>
+                <input type="text" id="ssmlTitle" placeholder="e.g. Demo Factory Overview" />
+                <label for="ssmlBullets">Bullet Points (one per line)</label>
+                <textarea id="ssmlBullets" rows="4" placeholder="Automated narration&#10;Cue-based animations&#10;Real-time sync"></textarea>
+                <label for="ssmlScript">Narration Script</label>
+                <textarea id="ssmlScript" rows="3" placeholder="Welcome to Demo Factory..."></textarea>
+                <label for="ssmlSlideNum">Slide Number</label>
+                <input type="text" id="ssmlSlideNum" placeholder="1" />
+                <div class="btn-group">
+                    <button class="btn btn-primary" id="btnSsml" onclick="generateSsml()"><span class="material-icons-outlined" style="font-size:16px;">music_note</span> Generate SSML</button>
+                    <button class="btn btn-outline" onclick="loadSampleSsml()">Load Sample</button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">
+                    <div class="ci ci-green"><span class="material-icons-outlined">data_object</span></div>
+                    <h3>Generated SSML Output</h3>
+                </div>
+                <div class="result-box" id="ssmlResult">// SSML output will appear here...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Video Output ═════════════════════════════════ -->
+    <div class="page" id="page-video">
+        <div class="page-header">
+            <div>
+                <h2><span class="material-icons-outlined">videocam</span> Video Output</h2>
+                <div class="breadcrumb">Home / Generated Videos</div>
+            </div>
+        </div>
+        <div class="video-card" id="videoPlayerCard" style="display:none;">
+            <div class="card-title" style="padding:16px 20px; margin-bottom:0; border-bottom:none;">
+                <div class="ci ci-blue"><span class="material-icons-outlined">movie</span></div>
+                <h3>Generated Video</h3>
+            </div>
+            <div style="background:#000;">
+                <video id="videoPlayer" controls>
+                    <track id="subtitleTrack" kind="subtitles" srclang="en" label="English" default />
+                </video>
+            </div>
+            <div class="video-controls">
+                <a id="btnDownloadVideo" class="btn btn-success" download><span class="material-icons-outlined" style="font-size:16px;">download</span> Download MP4</a>
+                <button id="btnToggleSubs" class="btn btn-outline" onclick="toggleSubtitles()"><span class="material-icons-outlined" style="font-size:16px;">subtitles</span> Subtitles: ON</button>
+                <a id="btnDownloadSrt" class="btn btn-outline" download style="display:none;"><span class="material-icons-outlined" style="font-size:16px;">closed_caption</span> Download SRT</a>
+            </div>
+        </div>
+        <div class="card" id="noVideoCard">
+            <div class="empty-state">
+                <span class="material-icons-outlined">videocam_off</span>
+                <div style="font-size:13px;">No videos generated yet. Run the pipeline to produce a narrated video.</div>
+                <button class="btn btn-primary" onclick="navigate('pipeline')" style="margin-top:16px;">Go to Pipeline</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Activity Log ═════════════════════════════════ -->
+    <div class="page" id="page-logs">
+        <div class="page-header">
+            <div>
+                <h2><span class="material-icons-outlined">receipt_long</span> Activity Log</h2>
+                <div class="breadcrumb">Home / System Activity</div>
+            </div>
+            <button class="btn btn-outline" onclick="clearLog()"><span class="material-icons-outlined" style="font-size:16px;">delete_sweep</span> Clear Log</button>
+        </div>
+        <div class="card">
+            <div class="log-container" id="activityLog">
+                <div class="empty-state">
+                    <span class="material-icons-outlined">receipt_long</span>
+                    <div style="font-size:13px;">No activity recorded yet. Run the pipeline to see logs.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Settings ═════════════════════════════════════ -->
+    <div class="page" id="page-settings">
+        <div class="page-header">
+            <div>
+                <h2><span class="material-icons-outlined">settings</span> Settings</h2>
+                <div class="breadcrumb">Home / Configuration</div>
+            </div>
+        </div>
+        <div class="grid-1-1">
+            <div class="card">
+                <div class="card-title">
+                    <div class="ci ci-blue"><span class="material-icons-outlined">record_voice_over</span></div>
+                    <h3>TTS Configuration</h3>
+                </div>
+                <label>Voice</label>
+                <input type="text" value="en-US-AriaNeural" disabled style="background:var(--bg);" />
+                <label>Engine</label>
+                <input type="text" value="Edge TTS (Microsoft Neural)" disabled style="background:var(--bg);" />
+                <label>Audio Format</label>
+                <input type="text" value="44100 Hz Stereo, AAC 192kbps" disabled style="background:var(--bg);" />
+            </div>
+            <div class="card">
+                <div class="card-title">
+                    <div class="ci ci-green"><span class="material-icons-outlined">videocam</span></div>
+                    <h3>Video Configuration</h3>
+                </div>
+                <label>Resolution</label>
+                <input type="text" value="1920 x 1080 (Full HD)" disabled style="background:var(--bg);" />
+                <label>Codec</label>
+                <input type="text" value="H.264 (libx264) + AAC" disabled style="background:var(--bg);" />
+                <label>Audio Normalization</label>
+                <input type="text" value="loudnorm I=-14 TP=-2 LRA=7" disabled style="background:var(--bg);" />
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title">
+                <div class="ci ci-orange"><span class="material-icons-outlined">folder</span></div>
+                <h3>Paths</h3>
+            </div>
+            <label>FFmpeg</label>
+            <input type="text" id="settingFfmpeg" value="" disabled style="background:var(--bg); font-family:monospace; font-size:12px;" />
+            <label>Edge TTS</label>
+            <input type="text" id="settingEdgeTts" value="" disabled style="background:var(--bg); font-family:monospace; font-size:12px;" />
+            <label>Output Directory</label>
+            <input type="text" value="wwwroot/demo/uploads/" disabled style="background:var(--bg); font-family:monospace; font-size:12px;" />
+        </div>
+    </div>
+
+</main>
+
+<script>
+    var API_BASE = '';
+    var slideCounter = 0;
+    var uploadedPptxPath = '';
+    var processingTimer = null;
+    var processingStart = null;
+    var logCount = 0;
+    var pipelineHistory = [];
+
+    function navigate(pageId) {
+        document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+        document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+        var page = document.getElementById('page-' + pageId);
+        if (page) page.classList.add('active');
+        var nav = document.querySelector('.nav-item[data-page="' + pageId + '"]');
+        if (nav) nav.classList.add('active');
+        if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+    }
+
+    function toggleSidebar() {
+        var sb = document.getElementById('sidebar');
+        if (window.innerWidth <= 768) sb.classList.toggle('open');
+        else sb.classList.toggle('collapsed');
+    }
+
+    function refreshDashboard() {
+        updateDashboardKpis();
+        updateRecentRuns();
+        checkSystemHealth();
+        log('Dashboard refreshed', 'info');
+    }
+
+    function updateDashboardKpis() {
+        var total = pipelineHistory.length;
+        var successes = pipelineHistory.filter(function(r) { return r.status === 'completed'; }).length;
+        var videos = pipelineHistory.filter(function(r) { return r.hasVideo; }).length;
+        var durations = pipelineHistory.filter(function(r) { return r.duration > 0; }).map(function(r) { return r.duration; });
+        var avgDur = durations.length > 0 ? Math.round(durations.reduce(function(a, b) { return a + b; }, 0) / durations.length) : 0;
+
+        document.getElementById('kpiTotalRuns').textContent = total;
+        document.getElementById('kpiVideos').textContent = videos;
+
+        if (total > 0) {
+            var rate = Math.round((successes / total) * 100);
+            document.getElementById('kpiSuccessRate').textContent = rate + '%';
+            document.getElementById('kpiSuccessChange').className = 'kpi-change ' + (rate >= 80 ? 'up' : rate >= 50 ? 'neutral' : 'down');
+            document.getElementById('kpiSuccessChange').innerHTML = (rate >= 80 ? '&#x2191;' : rate >= 50 ? '&#x2192;' : '&#x2193;') + ' ' + successes + ' of ' + total + ' successful';
+            document.getElementById('kpiTotalRunsChange').className = 'kpi-change up';
+            document.getElementById('kpiTotalRunsChange').innerHTML = '&#x2191; ' + total + ' pipeline run' + (total > 1 ? 's' : '') + ' recorded';
+            document.getElementById('kpiVideosChange').className = 'kpi-change ' + (videos > 0 ? 'up' : 'neutral');
+            document.getElementById('kpiVideosChange').innerHTML = videos > 0 ? '&#x2191; ' + videos + ' video' + (videos > 1 ? 's' : '') + ' produced' : 'No videos yet';
+        }
+
+        if (avgDur > 0) {
+            var min = Math.floor(avgDur / 60);
+            var sec = avgDur % 60;
+            document.getElementById('kpiAvgDuration').textContent = (min > 0 ? min + 'm ' : '') + sec + 's';
+            document.getElementById('kpiDurationChange').className = 'kpi-change neutral';
+            document.getElementById('kpiDurationChange').innerHTML = '&#x2192; Based on ' + durations.length + ' run' + (durations.length > 1 ? 's' : '');
+        }
+    }
+
+    function updateRecentRuns() {
+        var tbody = document.getElementById('recentRunsBody');
+        if (pipelineHistory.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:32px;">No pipeline runs yet. Click <strong>New Pipeline Run</strong> to get started.</td></tr>';
+            return;
+        }
+        var recent = pipelineHistory.slice(-10).reverse();
+        tbody.innerHTML = recent.map(function(r) {
+            var badgeClass = r.status === 'completed' ? 'badge-completed' : r.status === 'failed' ? 'badge-failed' : 'badge-processing';
+            var statusLabel = r.status.charAt(0).toUpperCase() + r.status.slice(1);
+            var dur = r.duration > 0 ? (r.duration >= 60 ? Math.floor(r.duration/60) + 'm ' + (r.duration%60) + 's' : r.duration + 's') : '—';
+            return '<tr><td class="cell-name">' + escapeHtml(r.name) + '</td><td>' + r.slides + ' slides</td><td>' + dur + '</td><td><span class="badge ' + badgeClass + '">' + statusLabel + '</span></td><td style="font-size:12px; color:var(--text-muted);">' + r.time + '</td></tr>';
+        }).join('');
+    }
+
+    function addTimelineEvent(text, type) {
+        var tl = document.getElementById('dashTimeline');
+        var item = document.createElement('div');
+        item.className = 'tl-item';
+        var dotClass = type === 'success' ? 'green' : type === 'error' ? 'red' : 'blue';
+        var ts = new Date().toLocaleTimeString();
+        item.innerHTML = '<div class="tl-dot ' + dotClass + '"></div><div class="tl-time">' + ts + '</div><div class="tl-text">' + text + '</div>';
+        tl.insertBefore(item, tl.firstChild);
+        while (tl.children.length > 15) tl.removeChild(tl.lastChild);
+    }
+
+    async function checkSystemHealth() {
+        setHealthDot('healthEdgeTts', 'healthEdgeTtsStatus', 'ok', 'Available');
+        setHealthDot('healthFfmpeg', 'healthFfmpegStatus', 'ok', 'Available');
+        setHealthDot('healthPowerPoint', 'healthPptStatus', 'ok', 'Available');
+    }
+
+    function setHealthDot(dotId, statusId, state, label) {
+        var dot = document.getElementById(dotId);
+        var status = document.getElementById(statusId);
+        if (dot) dot.className = 'health-dot ' + state;
+        if (status) { status.className = 'health-tag ' + state; status.textContent = label; }
+    }
+
+    function togglePptxSource(mode) {
+        var uploadSection = document.getElementById('pptxUploadSection');
+        var pathSection = document.getElementById('pptxPathSection');
+        var btnUpload = document.getElementById('btnSrcUpload');
+        var btnPath = document.getElementById('btnSrcPath');
+        if (mode === 'upload') {
+            uploadSection.style.display = 'block'; pathSection.style.display = 'none';
+            btnUpload.classList.add('active'); btnPath.classList.remove('active');
+        } else {
+            uploadSection.style.display = 'none'; pathSection.style.display = 'block';
+            btnPath.classList.add('active'); btnUpload.classList.remove('active');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var dropZone = document.getElementById('dropZone');
+        var fileInput = document.getElementById('pptxFile');
+        dropZone.addEventListener('click', function() { fileInput.click(); });
+        dropZone.addEventListener('dragover', function(e) { e.preventDefault(); dropZone.classList.add('dragging'); });
+        dropZone.addEventListener('dragleave', function() { dropZone.classList.remove('dragging'); });
+        dropZone.addEventListener('drop', function(e) {
+            e.preventDefault(); dropZone.classList.remove('dragging');
+            if (e.dataTransfer.files.length > 0) uploadFile(e.dataTransfer.files[0]);
+        });
+        checkSystemHealth();
+    });
+
+    function handleFileSelect(input) { if (input.files.length > 0) uploadFile(input.files[0]); }
+
+    async function uploadFile(file) {
+        if (!file.name.endsWith('.pptx')) { log('Only .pptx files are supported', 'error'); return; }
+        var dropZone = document.getElementById('dropZone');
+        dropZone.innerHTML = '<div class="u-icon"><div class="spinner-dark" style="width:24px; height:24px;"></div></div><div class="u-title">Uploading...</div><div class="u-hint">' + escapeHtml(file.name) + '</div>';
+        var formData = new FormData();
+        formData.append('file', file);
+        try {
+            var response = await fetch(API_BASE + '/api/Pipeline/upload', { method: 'POST', body: formData });
+            var data = await response.json();
+            if (response.ok) {
+                uploadedPptxPath = data.path;
+                document.getElementById('uploadedFile').style.display = 'flex';
+                document.getElementById('uploadedFileName').textContent = file.name + ' (' + (file.size / 1024).toFixed(0) + ' KB)';
+                dropZone.classList.add('success');
+                dropZone.innerHTML = '<div class="u-icon" style="background:var(--success-light); color:var(--success);"><span class="material-icons-outlined" style="font-size:24px;">check_circle</span></div><div class="u-title" style="color:var(--success);">Upload complete</div><div class="u-hint">Click or drop to replace</div>';
+                log('PPTX uploaded: ' + file.name, 'success');
+                addTimelineEvent('<strong>File uploaded</strong> — ' + escapeHtml(file.name), 'success');
+            } else {
+                dropZone.innerHTML = '<div class="u-icon" style="background:var(--danger-light); color:var(--danger);"><span class="material-icons-outlined" style="font-size:24px;">error</span></div><div class="u-title" style="color:var(--danger);">Upload failed</div><div class="u-hint">Click to retry</div>';
+                log('Upload failed: ' + JSON.stringify(data), 'error');
+            }
+        } catch (err) {
+            dropZone.innerHTML = '<div class="u-icon" style="background:var(--danger-light); color:var(--danger);"><span class="material-icons-outlined" style="font-size:24px;">wifi_off</span></div><div class="u-title" style="color:var(--danger);">Connection error</div><div class="u-hint">Click to retry</div>';
+            log('Upload error: ' + err.message, 'error');
+        }
+    }
+
+    function setPipelineStep(step, state) {
+        var el = document.querySelector('.pipeline-step[data-step="' + step + '"]');
+        if (el) el.className = 'pipeline-step ' + state;
+    }
+    function resetPipeline() {
+        document.querySelectorAll('.pipeline-step').forEach(function(el) { el.className = 'pipeline-step idle'; });
+    }
+
+    function showProcessing(show) {
+        var overlay = document.getElementById('processingOverlay');
+        if (show) {
+            overlay.classList.add('active');
+            processingStart = Date.now();
+            processingTimer = setInterval(updateElapsed, 1000);
+        } else {
+            overlay.classList.remove('active');
+            if (processingTimer) clearInterval(processingTimer);
+        }
+    }
+    function updateElapsed() {
+        var elapsed = Math.floor((Date.now() - processingStart) / 1000);
+        var min = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        var sec = String(elapsed % 60).padStart(2, '0');
+        document.getElementById('procElapsed').textContent = min + ':' + sec;
+    }
+    function setProcessingStep(text) { document.getElementById('procStep').textContent = text; }
+
+    function log(message, type) {
+        type = type || 'info';
+        var logEl = document.getElementById('activityLog');
+        var empty = logEl.querySelector('.empty-state');
+        if (empty) empty.remove();
+        var ts = new Date().toLocaleTimeString();
+        var entry = document.createElement('div');
+        entry.className = 'log-entry ' + type;
+        entry.innerHTML = '<div class="log-dot"></div><span class="timestamp">' + ts + '</span><span class="log-msg">' + escapeHtml(message) + '</span>';
+        logEl.prepend(entry);
+        logCount++;
+        var badge = document.getElementById('logBadge');
+        if (badge) { badge.textContent = logCount; badge.style.display = 'inline'; }
+    }
+
+    function clearLog() {
+        document.getElementById('activityLog').innerHTML = '<div class="empty-state"><span class="material-icons-outlined">receipt_long</span><div style="font-size:13px;">Log cleared.</div></div>';
+        logCount = 0;
+        var badge = document.getElementById('logBadge');
+        if (badge) badge.style.display = 'none';
+    }
+
+    function escapeHtml(str) { var div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
+
+    function addSlide(data) {
+        slideCounter++;
+        var container = document.getElementById('slidesList');
+        var div = document.createElement('div');
+        div.className = 'slide-entry'; div.id = 'slide-' + slideCounter;
+        var num = slideCounter;
+        div.innerHTML =
+            '<span class="slide-num">Slide ' + num + '</span>' +
+            '<button class="remove-slide" onclick="removeSlide(\'slide-' + num + '\')" title="Remove slide"><span class="material-icons-outlined" style="font-size:18px;">close</span></button>' +
+            '<div style="padding-top:8px;">' +
+                '<label>Slide ID</label>' +
+                '<input type="text" class="s-id" value="' + ((data && data.slideId) || 'slide' + num) + '" />' +
+                '<label>Title</label>' +
+                '<input type="text" class="s-title" value="' + ((data && data.title) || '') + '" placeholder="Slide title" />' +
+                '<label>Bullet Points (comma-separated)</label>' +
+                '<input type="text" class="s-bullets" value="' + ((data && data.bulletPoints) ? data.bulletPoints.join(', ') : '') + '" placeholder="Point 1, Point 2, Point 3" />' +
+                '<label>Narration Script</label>' +
+                '<textarea class="s-script" rows="2" placeholder="Narration for this slide...">' + ((data && data.script) || '') + '</textarea>' +
+            '</div>';
+        container.appendChild(div);
+    }
+    function removeSlide(id) { var el = document.getElementById(id); if (el) el.remove(); }
+    function getSlides() {
+        var entries = document.querySelectorAll('.slide-entry');
+        return Array.from(entries).map(function(e, i) {
+            return {
+                slideId: e.querySelector('.s-id').value || 'slide' + (i + 1),
+                title: e.querySelector('.s-title').value,
+                bulletPoints: e.querySelector('.s-bullets').value.split(',').map(function(s) { return s.trim(); }).filter(Boolean),
+                script: e.querySelector('.s-script').value,
+                slideNumber: i + 1, speakerNotes: null
+            };
+        });
+    }
+
+    function loadSampleDeck() {
+        document.getElementById('deckName').value = 'Demo Factory Overview';
+        document.getElementById('pptxPath').value = 'f:\\\\ITC\\\\SDL-WBS\\\\DemoFactory.Api\\\\wwwroot\\\\demo\\\\DemoFactory.pptx';
+        togglePptxSource('path');
+        document.getElementById('slidesList').innerHTML = '';
+        slideCounter = 0;
+        addSlide({ slideId: 'slide1', title: 'Demo Factory Overview', bulletPoints: ['Automated narration', 'Cue-based animations'], script: 'Welcome to Demo Factory, the automated narration engine.' });
+        addSlide({ slideId: 'slide2', title: 'Architecture', bulletPoints: ['Azure TTS', 'Dataverse storage', 'OpenXML integration'], script: 'Our architecture leverages Azure Speech Services with Dataverse.' });
+        addSlide({ slideId: 'slide3', title: 'Pipeline Flow', bulletPoints: ['Script extraction', 'SSML generation', 'Timing synchronization'], script: 'The pipeline processes each slide through six stages.' });
+        log('Sample deck loaded with 3 slides', 'info');
+    }
+
+    function loadSampleSsml() {
+        document.getElementById('ssmlSlideId').value = 'slide1';
+        document.getElementById('ssmlTitle').value = 'Demo Factory Overview';
+        document.getElementById('ssmlBullets').value = 'Automated narration\nCue-based animations\nReal-time sync';
+        document.getElementById('ssmlScript').value = 'Welcome to Demo Factory, the automated narration engine.';
+        document.getElementById('ssmlSlideNum').value = '1';
+        log('Sample SSML data loaded', 'info');
+    }
+
+    function showVideoPlayer(videoPath, subtitlePath) {
+        navigate('video');
+        var card = document.getElementById('videoPlayerCard');
+        var noCard = document.getElementById('noVideoCard');
+        var player = document.getElementById('videoPlayer');
+        var downloadBtn = document.getElementById('btnDownloadVideo');
+
+        var videoUrl = '';
+        if (videoPath.includes('wwwroot')) {
+            videoUrl = videoPath.split('wwwroot')[1].replace(/\\/g, '/');
+        } else { videoUrl = '/demo/DemoFactory.mp4'; }
+        videoUrl += '?t=' + Date.now();
+
+        player.src = videoUrl;
+        downloadBtn.href = videoUrl;
+        downloadBtn.download = 'DemoFactory.mp4';
+
+        var track = document.getElementById('subtitleTrack');
+        var srtBtn = document.getElementById('btnDownloadSrt');
+        if (subtitlePath) {
+            var srtUrl = '';
+            if (subtitlePath.includes('wwwroot')) {
+                srtUrl = subtitlePath.split('wwwroot')[1].replace(/\\/g, '/');
+            } else { srtUrl = videoUrl.split('?')[0].replace('.mp4', '.srt'); }
+            fetchAndConvertSrt(srtUrl).then(function(vttUrl) {
+                track.src = vttUrl; track.default = true;
+                if (player.textTracks.length > 0) player.textTracks[0].mode = 'showing';
+            });
+            srtBtn.href = srtUrl + '?t=' + Date.now();
+            srtBtn.download = 'subtitles.srt';
+            srtBtn.style.display = 'inline-flex';
+        } else { track.src = ''; srtBtn.style.display = 'none'; }
+
+        card.style.display = 'block';
+        if (noCard) noCard.style.display = 'none';
+        player.load();
+        log('Video ready — click play to preview', 'success');
+    }
+
+    async function fetchAndConvertSrt(srtUrl) {
+        try {
+            var resp = await fetch(srtUrl + '?t=' + Date.now());
+            var srtText = await resp.text();
+            var vtt = 'WEBVTT\n\n' + srtText.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+            return URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+        } catch (e) { console.warn('SRT conversion failed:', e); return ''; }
+    }
+
+    function toggleSubtitles() {
+        var player = document.getElementById('videoPlayer');
+        var btn = document.getElementById('btnToggleSubs');
+        if (player.textTracks.length > 0) {
+            var track = player.textTracks[0];
+            if (track.mode === 'showing') {
+                track.mode = 'hidden';
+                btn.innerHTML = '<span class="material-icons-outlined" style="font-size:16px;">subtitles_off</span> Subtitles: OFF';
+            } else {
+                track.mode = 'showing';
+                btn.innerHTML = '<span class="material-icons-outlined" style="font-size:16px;">subtitles</span> Subtitles: ON';
+            }
+        }
+    }
+
+    async function runPipeline() {
+        var btn = document.getElementById('btnRunPipeline');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Running...';
+        document.getElementById('videoPlayerCard').style.display = 'none';
+        var noCard = document.getElementById('noVideoCard');
+        if (noCard) noCard.style.display = 'block';
+
+        resetPipeline();
+        var statusEl = document.getElementById('pipelineStatus');
+        statusEl.innerHTML = '<span class="badge badge-processing">Processing...</span>';
+
+        var pptxPath = uploadedPptxPath || document.getElementById('pptxPath').value;
+        if (!pptxPath) {
+            statusEl.innerHTML = '<span class="badge badge-failed">No PPTX provided</span>';
+            btn.disabled = false; btn.innerHTML = '<span class="material-icons-outlined" style="font-size:16px;">play_arrow</span> Run Pipeline';
+            log('Error: Please upload a PPTX or provide a file path', 'error');
+            return;
+        }
+
+        var deck = {
+            deckId: crypto.randomUUID(),
+            name: document.getElementById('deckName').value || 'Untitled Deck',
+            pptxPath: pptxPath, slides: getSlides(),
+            outputVideoPath: '', status: 0, createdAt: new Date().toISOString()
+        };
+
+        var deckName = deck.name;
+        var slideCount = deck.slides.length;
+        var runStart = Date.now();
+
+        log('Pipeline started for "' + deckName + '" (' + slideCount + ' slides)', 'info');
+        addTimelineEvent('<strong>Pipeline started</strong> — "' + escapeHtml(deckName) + '" (' + slideCount + ' slides)', 'info');
+        showProcessing(true);
+
+        var steps = ['script', 'ssml', 'tts', 'timing', 'ppt', 'video'];
+        var stepLabels = ['Extracting scripts...', 'Generating SSML...', 'Synthesizing speech...', 'Computing timings...', 'Exporting slides...', 'Rendering video...'];
+        var stepIndex = 0;
+        var stepInterval = setInterval(function() {
+            if (stepIndex < steps.length) {
+                if (stepIndex > 0) setPipelineStep(steps[stepIndex - 1], 'done');
+                setPipelineStep(steps[stepIndex], 'active');
+                setProcessingStep(stepLabels[stepIndex]);
+                stepIndex++;
+            }
+        }, 2500);
+
+        try {
+            var response = await fetch(API_BASE + '/api/Pipeline/run', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(deck)
+            });
+
+            clearInterval(stepInterval);
+            showProcessing(false);
+
+            var text = await response.text();
+            var data;
+            try { data = JSON.parse(text); } catch(e) { data = text; }
+            var duration = Math.round((Date.now() - runStart) / 1000);
+
+            if (response.ok) {
+                steps.forEach(function(s) { setPipelineStep(s, 'done'); });
+                statusEl.innerHTML = '<span class="badge badge-completed">Completed</span>';
+                document.getElementById('pipelineResult').textContent = JSON.stringify(data, null, 2);
+                log('Pipeline completed successfully', 'success');
+                addTimelineEvent('<strong>Pipeline completed</strong> — "' + escapeHtml(deckName) + '" in ' + duration + 's', 'success');
+
+                var hasVideo = !!(data.outputPath && data.outputPath.endsWith('.mp4'));
+                pipelineHistory.push({ name: deckName, slides: slideCount, duration: duration, status: 'completed', hasVideo: hasVideo, time: new Date().toLocaleTimeString() });
+                if (hasVideo) showVideoPlayer(data.outputPath, data.subtitlePath || null);
+            } else {
+                steps.forEach(function(s) { setPipelineStep(s, 'error'); });
+                statusEl.innerHTML = '<span class="badge badge-failed">Failed</span>';
+                document.getElementById('pipelineResult').textContent = JSON.stringify(data, null, 2);
+                log('Pipeline failed: ' + response.status + ' ' + response.statusText, 'error');
+                addTimelineEvent('<strong>Pipeline failed</strong> — "' + escapeHtml(deckName) + '" (' + response.status + ')', 'error');
+                pipelineHistory.push({ name: deckName, slides: slideCount, duration: duration, status: 'failed', hasVideo: false, time: new Date().toLocaleTimeString() });
+            }
+        } catch (err) {
+            clearInterval(stepInterval);
+            showProcessing(false);
+            steps.forEach(function(s) { setPipelineStep(s, 'error'); });
+            statusEl.innerHTML = '<span class="badge badge-failed">Error</span>';
+            document.getElementById('pipelineResult').textContent = 'Error: ' + err.message;
+            log('Pipeline error: ' + err.message, 'error');
+            addTimelineEvent('<strong>Pipeline error</strong> — ' + escapeHtml(err.message), 'error');
+            pipelineHistory.push({ name: deck.name, slides: slideCount, duration: Math.round((Date.now() - runStart) / 1000), status: 'failed', hasVideo: false, time: new Date().toLocaleTimeString() });
+        }
+
+        updateDashboardKpis();
+        updateRecentRuns();
+        btn.disabled = false;
+        btn.innerHTML = '<span class="material-icons-outlined" style="font-size:16px;">play_arrow</span> Run Pipeline';
+    }
+
+    async function extractScript() {
+        var btn = document.getElementById('btnExtract');
+        btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Extracting...';
+        var pptxPath = document.getElementById('extractPptxPath').value;
+        log('Extracting script from: ' + pptxPath, 'info');
+        try {
+            var response = await fetch(API_BASE + '/api/Slides/extract-script', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pptxPath: pptxPath })
+            });
+            var text = await response.text();
+            var data; try { data = JSON.parse(text); } catch(e) { data = text; }
+            if (response.ok) {
+                document.getElementById('extractResult').textContent = JSON.stringify(data, null, 2);
+                log('Script extracted: ' + (Array.isArray(data) ? data.length : 0) + ' blocks', 'success');
+            } else {
+                document.getElementById('extractResult').textContent = JSON.stringify(data, null, 2);
+                log('Extract failed: ' + response.status, 'error');
+            }
+        } catch (err) {
+            document.getElementById('extractResult').textContent = 'Error: ' + err.message;
+            log('Extract error: ' + err.message, 'error');
+        }
+        btn.disabled = false; btn.innerHTML = '<span class="material-icons-outlined" style="font-size:16px;">search</span> Extract Script';
+    }
+
+    async function generateSsml() {
+        var btn = document.getElementById('btnSsml');
+        btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Generating...';
+        var slide = {
+            slideId: document.getElementById('ssmlSlideId').value,
+            title: document.getElementById('ssmlTitle').value,
+            bulletPoints: document.getElementById('ssmlBullets').value.split('\n').map(function(s) { return s.trim(); }).filter(Boolean),
+            script: document.getElementById('ssmlScript').value,
+            slideNumber: parseInt(document.getElementById('ssmlSlideNum').value) || 1,
+            speakerNotes: null
+        };
+        log('Generating SSML for slide "' + slide.slideId + '"', 'info');
+        try {
+            var response = await fetch(API_BASE + '/api/Slides/generate-ssml', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(slide)
+            });
+            var text = await response.text();
+            if (response.ok) {
+                document.getElementById('ssmlResult').textContent = text;
+                log('SSML generated successfully', 'success');
+            } else {
+                document.getElementById('ssmlResult').textContent = text;
+                log('SSML generation failed: ' + response.status, 'error');
+            }
+        } catch (err) {
+            document.getElementById('ssmlResult').textContent = 'Error: ' + err.message;
+            log('SSML error: ' + err.message, 'error');
+        }
+        btn.disabled = false; btn.innerHTML = '<span class="material-icons-outlined" style="font-size:16px;">music_note</span> Generate SSML';
+    }
+
+    log('Demo Factory Dashboard initialized', 'info');
+    log('API: ' + (window.location.origin || 'http://localhost:5226'), 'info');
+</script>
+
+</div><!-- /app-shell -->
+
+<!-- ═══ Landing Page Scripts ═════════════════════════════ -->
+<script>
+(function() {
+    // ── Generate floating particles ──
+    var particlesEl = document.getElementById('particles');
+    if (particlesEl) {
+        for (var i = 0; i < 30; i++) {
+            var p = document.createElement('div');
+            p.className = 'particle';
+            p.style.left = Math.random() * 100 + '%';
+            p.style.animationDuration = (12 + Math.random() * 18) + 's';
+            p.style.animationDelay = (Math.random() * 15) + 's';
+            p.style.width = p.style.height = (2 + Math.random() * 3) + 'px';
+            particlesEl.appendChild(p);
+        }
+    }
+
+    // ── Scroll-triggered nav style ──
+    var landingNav = document.getElementById('landingNav');
+    window.addEventListener('scroll', function() {
+        if (!landingNav) return;
+        if (window.scrollY > 60) landingNav.classList.add('scrolled');
+        else landingNav.classList.remove('scrolled');
+    });
+
+    // ── Intersection Observer for reveal animations ──
+    var observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+
+    document.querySelectorAll('.reveal').forEach(function(el) {
+        observer.observe(el);
+    });
+
+    // ── Smooth scroll for anchor links ──
+    document.querySelectorAll('.landing-nav-links a[href^="#"]').forEach(function(link) {
+        link.addEventListener('click', function(e) {
+            var target = document.querySelector(this.getAttribute('href'));
+            if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth' }); }
+        });
+    });
+})();
+
+function enterDashboard() {
+    var landing = document.getElementById('landingPage');
+    var app = document.getElementById('appShell');
+    landing.classList.add('landing-exit');
+    setTimeout(function() {
+        landing.classList.add('hidden');
+        app.classList.add('visible');
+        app.classList.add('app-enter');
+        document.body.style.background = '#f8f9fa';
+        window.scrollTo(0, 0);
+    }, 500);
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,34 @@
+{
+  "deckId": "demo-001",
+  "name": "Demo Factory Overview",
+  "pptxPath": "f:\\ITC\\SDL-WBS\\DemoFactory.Api\\wwwroot\\demo\\DemoFactory.pptx",
+  "slides": [
+    {
+      "slideId": "slide1",
+      "title": "Demo Factory Overview",
+      "bulletPoints": ["Automated narration", "Cue-based animations"],
+      "script": "Welcome to Demo Factory, the automated narration engine.",
+      "slideNumber": 1,
+      "speakerNotes": null
+    },
+    {
+      "slideId": "slide2",
+      "title": "Architecture",
+      "bulletPoints": ["Azure TTS", "Dataverse storage", "OpenXML integration"],
+      "script": "Our architecture leverages Azure Speech Services with Dataverse.",
+      "slideNumber": 2,
+      "speakerNotes": null
+    },
+    {
+      "slideId": "slide3",
+      "title": "Pipeline Flow",
+      "bulletPoints": ["Script extraction", "SSML generation", "Timing synchronization"],
+      "script": "The pipeline processes each slide through six stages.",
+      "slideNumber": 3,
+      "speakerNotes": null
+    }
+  ],
+  "outputVideoPath": "",
+  "status": 0,
+  "createdAt": "2026-06-05T00:00:00Z"
+}
