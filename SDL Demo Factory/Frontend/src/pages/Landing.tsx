@@ -63,7 +63,7 @@ export default function Landing() {
           <a href="#pipeline-section">Pipeline</a>
           <a href="#features-section">Features</a>
           <a href="#tech-section">Technology</a>
-          <Link to="/dashboard" className="nav-cta">Open Dashboard</Link>
+          <Link to="/dashboard" className="nav-cta">Get Started</Link>
         </div>
       </nav>
 
