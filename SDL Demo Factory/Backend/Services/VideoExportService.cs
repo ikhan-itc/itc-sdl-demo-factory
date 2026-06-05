@@ -12,8 +12,10 @@ public record SlideContent(string Title, List<string> Bullets);
 
 public class VideoExportService(ILogger<VideoExportService> logger)
 {
-    public async Task<string> ExportVideoAsync(string pptxPath, List<string> audioFiles, string outputPath)
+    public async Task<string> ExportVideoAsync(string pptxPath, List<string> audioFiles, string outputPath,
+        Action<int, string>? onProgress = null)
     {
+        void Report(int pct, string msg) => onProgress?.Invoke(pct, msg);
         var ffmpeg = FFmpegHelper.FindFFmpeg()
             ?? throw new InvalidOperationException("FFmpeg not found");
 
@@ -23,6 +25,7 @@ public class VideoExportService(ILogger<VideoExportService> logger)
         try
         {
             // Try PowerPoint COM export first
+            Report(10, "Exporting slides as PNG...");
             List<string>? slideImages = null;
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                 slideImages = ExportSlidesAsPng(pptxPath, tempDir);
@@ -31,6 +34,7 @@ public class VideoExportService(ILogger<VideoExportService> logger)
             List<SlideContent>? slideContents = null;
             if (slideImages == null || slideImages.Count == 0)
             {
+                Report(20, "Rendering slide images...");
                 slideContents = ExtractSlideContents(pptxPath);
                 slideImages = RenderSlideImages(slideContents, tempDir);
             }
@@ -38,14 +42,17 @@ public class VideoExportService(ILogger<VideoExportService> logger)
             {
                 slideContents = ExtractSlideContents(pptxPath);
             }
+            Report(30, $"Exported {slideImages.Count} slide images");
 
             // Extract narrations from speaker notes
             var narrations = ExtractNarrations(pptxPath);
 
             // Build segments
+            var totalSegs = Math.Max(slideImages.Count, audioFiles.Count);
             var segments = new List<string>();
-            for (int i = 0; i < Math.Max(slideImages.Count, audioFiles.Count); i++)
+            for (int i = 0; i < totalSegs; i++)
             {
+                Report(30 + (int)((i + 1.0) / totalSegs * 40), $"Encoding segment {i + 1}/{totalSegs}...");
                 var segPath = Path.Combine(tempDir, $"seg_{i}.mp4");
                 var audioPath = i < audioFiles.Count && File.Exists(audioFiles[i])
                     ? audioFiles[i]
@@ -62,7 +69,7 @@ public class VideoExportService(ILogger<VideoExportService> logger)
                 }
 
                 await CreateSlideSegment(ffmpeg, imagePath, audioPath, segPath, content, i + 1,
-                    Math.Max(slideImages.Count, audioFiles.Count));
+                    totalSegs);
                 if (File.Exists(segPath)) segments.Add(segPath);
             }
 
@@ -70,15 +77,18 @@ public class VideoExportService(ILogger<VideoExportService> logger)
                 throw new InvalidOperationException("No video segments were created");
 
             // Concatenate
+            Report(75, "Concatenating segments...");
             await ConcatenateSegments(ffmpeg, segments, tempDir, outputPath);
 
             // Generate subtitles
+            Report(80, "Generating subtitles...");
             await GenerateSubtitles(ffmpeg, audioFiles, narrations, outputPath);
 
             // Normalize audio
+            Report(85, "Normalizing audio levels...");
             var normalizedPath = Path.Combine(tempDir, "normalized.mp4");
             await FFmpegHelper.RunAsync(ffmpeg,
-                $"-y -i \"{outputPath}\" -af loudnorm=I=-16:TP=-1.5:LRA=11 -c:v copy \"{normalizedPath}\"",
+                $"-y -i \"{outputPath}\" -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 44100 -c:v copy \"{normalizedPath}\"",
                 logger, "normalize audio");
             if (File.Exists(normalizedPath) && new FileInfo(normalizedPath).Length > 0)
             {
@@ -86,6 +96,7 @@ public class VideoExportService(ILogger<VideoExportService> logger)
             }
 
             // Burn subtitles
+            Report(90, "Burning subtitles into video...");
             var srtPath = Path.ChangeExtension(outputPath, ".srt");
             if (File.Exists(srtPath))
             {
@@ -98,7 +109,9 @@ public class VideoExportService(ILogger<VideoExportService> logger)
                     File.Copy(burnedPath, outputPath, true);
             }
 
+            Report(98, "Finalizing video...");
             logger.LogInformation("Video exported to {Path} ({Size} bytes)", outputPath, new FileInfo(outputPath).Length);
+            Report(100, "Video export complete!");
             return outputPath;
         }
         finally
@@ -291,6 +304,8 @@ public class VideoExportService(ILogger<VideoExportService> logger)
                 CreateNoWindow = true
             };
             using var proc = Process.Start(psi)!;
+            await proc.StandardError.ReadToEndAsync();
+            await proc.StandardOutput.ReadToEndAsync();
             await proc.WaitForExitAsync();
 
             if (File.Exists(tempMp3))
@@ -320,6 +335,8 @@ public class VideoExportService(ILogger<VideoExportService> logger)
     private async Task CreateSlideSegment(string ffmpegPath, string? imagePath, string audioPath,
         string outputPath, SlideContent? content, int slideNum, int totalSlides)
     {
+        // Force consistent audio: 44100Hz stereo AAC for reliable concat & browser playback
+        const string audioEnc = "-c:a aac -b:a 192k -ar 44100 -ac 2";
         string args;
         if (imagePath != null && File.Exists(imagePath) && content != null &&
             (!string.IsNullOrEmpty(content.Title) || content.Bullets.Count > 0))
@@ -328,19 +345,19 @@ public class VideoExportService(ILogger<VideoExportService> logger)
             args = $"-y -loop 1 -i \"{imagePath}\" -i \"{audioPath}\" " +
                    $"-vf \"{filter}\" " +
                    $"-c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p " +
-                   $"-c:a aac -b:a 192k -shortest -movflags +faststart \"{outputPath}\"";
+                   $"{audioEnc} -shortest -movflags +faststart \"{outputPath}\"";
         }
         else if (imagePath != null && File.Exists(imagePath))
         {
             args = $"-y -loop 1 -i \"{imagePath}\" -i \"{audioPath}\" " +
                    $"-c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p " +
-                   $"-c:a aac -b:a 192k -shortest -movflags +faststart \"{outputPath}\"";
+                   $"{audioEnc} -shortest -movflags +faststart \"{outputPath}\"";
         }
         else
         {
             args = $"-y -f lavfi -i \"color=c=0x1a1a2e:s=1920x1080:r=1\" -i \"{audioPath}\" " +
                    $"-c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p " +
-                   $"-c:a aac -b:a 192k -shortest -movflags +faststart \"{outputPath}\"";
+                   $"{audioEnc} -shortest -movflags +faststart \"{outputPath}\"";
         }
 
         await FFmpegHelper.RunAsync(ffmpegPath, args, logger, $"segment slide {slideNum}");
@@ -348,30 +365,51 @@ public class VideoExportService(ILogger<VideoExportService> logger)
 
     private static string BuildDrawTextFilter(SlideContent content, int slideNum, int totalSlides)
     {
-        static string Esc(string s) => s
-            .Replace("\\", "\\\\\\\\")
-            .Replace(":", "\\\\:")
-            .Replace("'", "\\\\'")
-            .Replace("%", "%%");
+        static string Esc(string s)
+        {
+            // Strip emoji and non-ASCII characters that FFmpeg drawtext can't render
+            var cleaned = System.Text.RegularExpressions.Regex.Replace(s, @"[^\u0020-\u007E]", "").Trim();
+            // Remove ALL characters that break FFmpeg filtergraph / drawtext parsing:
+            // () are filtergraph grouping, ; is chain separator, ' wraps text values,
+            // : is key-value separator, \ is escape char, % is format specifier
+            cleaned = cleaned
+                .Replace("(", "")
+                .Replace(")", "")
+                .Replace(";", " -")
+                .Replace("'", "")
+                .Replace("\\", " ")
+                .Replace(":", " -")
+                .Replace("%", " percent");
+            return cleaned;
+        }
 
         var filters = new List<string>();
 
         if (!string.IsNullOrEmpty(content.Title))
         {
+            var title = Esc(content.Title);
+            if (title.Length > 80) title = title[..(80 - 3)] + "...";
             filters.Add(
-                $"drawtext=text='{Esc(content.Title)}'" +
+                $"drawtext=text='{title}'" +
                 $":fontcolor=white:fontsize=48:x=(w-tw)/2:y=80" +
                 $":fontfile='C\\:/Windows/Fonts/segoeui.ttf'");
         }
 
+        // Limit bullets to fit within 1080p frame (max ~10 lines)
+        const int maxBullets = 10;
+        const int maxBulletLen = 90;
         int yPos = 220;
-        foreach (var bullet in content.Bullets)
+        foreach (var bullet in content.Bullets.Take(maxBullets))
         {
+            var text = Esc(bullet);
+            if (string.IsNullOrWhiteSpace(text)) continue;
+            if (text.Length > maxBulletLen) text = text[..(maxBulletLen - 3)] + "...";
             filters.Add(
-                $"drawtext=text='   {Esc(bullet)}'" +
-                $":fontcolor=0xE0E0E0:fontsize=32:x=120:y={yPos}" +
+                $"drawtext=text='   {text}'" +
+                $":fontcolor=0xE0E0E0:fontsize=28:x=120:y={yPos}" +
                 $":fontfile='C\\:/Windows/Fonts/segoeui.ttf'");
-            yPos += 70;
+            yPos += 60;
+            if (yPos > 950) break; // Stay within frame
         }
 
         if (slideNum > 0)

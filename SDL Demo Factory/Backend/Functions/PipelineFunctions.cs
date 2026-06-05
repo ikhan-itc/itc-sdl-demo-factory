@@ -19,8 +19,21 @@ public class PipelineFunctions(PipelineService pipeline, ILogger<PipelineFunctio
         if (deck == null)
             return new BadRequestObjectResult(new { error = "Invalid request body" });
 
+        ProgressStore.Update(deck.DeckId, 0, "Starting", "Initializing pipeline...");
         var result = await pipeline.RunAsync(deck);
         return new OkObjectResult(result);
+    }
+
+    [Function("PipelineProgress")]
+    public IActionResult Progress(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "pipeline/progress/{deckId}")] HttpRequest req,
+        string deckId)
+    {
+        var progress = ProgressStore.Get(deckId);
+        if (progress == null)
+            return new OkObjectResult(new { percent = 0, step = "Unknown", message = "No progress data" });
+
+        return new OkObjectResult(new { percent = progress.Percent, step = progress.Step, message = progress.Message });
     }
 
     [Function("PipelineUpload")]

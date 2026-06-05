@@ -43,6 +43,34 @@ export async function runPipeline(deck: DemoDeck): Promise<PipelineResult> {
   return res.json();
 }
 
+export interface ProgressData {
+  percent: number;
+  step: string;
+  message: string;
+}
+
+export async function getProgress(deckId: string): Promise<ProgressData> {
+  const res = await fetch(`${API_BASE}/pipeline/progress/${encodeURIComponent(deckId)}`);
+  if (!res.ok) return { percent: 0, step: 'Unknown', message: 'No data' };
+  return res.json();
+}
+
+export function getMediaUrl(filePath: string): string {
+  // Convert absolute Windows path to relative media URL
+  // The ServeMedia endpoint serves from LocalAppData/DemoFactory/ and TempPath
+  const normalized = filePath.replace(/\\\\/g, '/').replace(/\\/g, '/');
+  // Extract path after DemoFactory/ (e.g. "uploads/timestamp_file.mp4")
+  const marker = 'DemoFactory/';
+  const idx = normalized.lastIndexOf(marker);
+  if (idx >= 0) {
+    const relative = normalized.substring(idx + marker.length);
+    return `${API_BASE}/media/${encodeURIComponent(relative).replace(/%2F/g, '/')}`;
+  }
+  // Fallback: use filename only
+  const fileName = normalized.split('/').pop() || '';
+  return `${API_BASE}/media/uploads/${encodeURIComponent(fileName)}`;
+}
+
 export async function uploadFile(file: File): Promise<{ path: string; fileName: string; size: number }> {
   const formData = new FormData();
   formData.append('file', file);

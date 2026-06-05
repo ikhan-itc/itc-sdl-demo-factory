@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react';
-import { runPipeline, uploadFile, type PipelineResult, type SlideData } from '../api';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { runPipeline, uploadFile, getProgress, getMediaUrl, type PipelineResult, type SlideData } from '../api';
 
 const STEPS = [
   { key: 'script', icon: 'description', label: 'Script' },
@@ -22,6 +22,45 @@ export default function Pipeline() {
   const [status, setStatus] = useState<'ready' | 'processing' | 'completed' | 'failed'>('ready');
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [percent, setPercent] = useState(0);
+  const [progressMsg, setProgressMsg] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [deckId, setDeckId] = useState('');
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const videoRef = useRef<HTMLDivElement>(null);
+
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+  }, []);
+
+  useEffect(() => {
+    return () => stopPolling();
+  }, [stopPolling]);
+
+  useEffect(() => {
+    if (videoUrl && videoRef.current) {
+      setTimeout(() => videoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+    }
+  }, [videoUrl]);
+
+  // Map step name to step index
+  const stepIndex = (step: string) => {
+    const map: Record<string, number> = { Script: 0, SSML: 1, TTS: 2, Timing: 3, PPT: 4, Video: 5, Done: 5 };
+    return map[step] ?? -1;
+  };
+
+  const startPolling = (id: string) => {
+    pollRef.current = setInterval(async () => {
+      try {
+        const p = await getProgress(id);
+        setPercent(p.percent);
+        setProgressMsg(p.message);
+        const idx = stepIndex(p.step);
+        if (idx >= 0) setCurrentStep(idx);
+        if (p.percent >= 100 || p.step === 'Failed') stopPolling();
+      } catch { /* ignore */ }
+    }, 800);
+  };
 
   const addSlide = () => {
     setSlides(prev => [...prev, {
@@ -41,11 +80,16 @@ export default function Pipeline() {
   const log = (msg: string) => setOutput(prev => prev === '// Pipeline results will appear here after execution...' ? msg : prev + '\n' + msg);
 
   const handleRun = async () => {
+    const id = crypto.randomUUID();
+    setDeckId(id);
     setRunning(true);
     setResult(null);
     setOutput('');
     setCurrentStep(0);
     setStatus('processing');
+    setPercent(0);
+    setProgressMsg('Initializing...');
+    setVideoUrl('');
 
     try {
       let path = pptxPath;
@@ -65,31 +109,40 @@ export default function Pipeline() {
         return;
       }
 
-      setCurrentStep(1);
       log(`[${new Date().toLocaleTimeString()}] Starting pipeline...`);
+      startPolling(id);
 
       const res = await runPipeline({
+        deckId: id,
         name: name || 'Demo',
         pptxPath: path,
         slides: slides.filter(s => s.title || s.script),
       });
 
+      stopPolling();
       setResult(res);
+      setPercent(res.success ? 100 : 0);
       setCurrentStep(res.success ? 5 : -1);
       setStatus(res.success ? 'completed' : 'failed');
+      setProgressMsg(res.success ? 'Complete!' : 'Failed');
       log(`[${new Date().toLocaleTimeString()}] ${res.success ? '✅' : '❌'} ${res.message}`);
 
       if (res.errors?.length) {
         res.errors.forEach(e => log(`[${new Date().toLocaleTimeString()}] ❌ ${e}`));
       }
       if (res.success && res.outputPath) {
+        const url = getMediaUrl(res.outputPath);
+        setVideoUrl(url);
         log(`\nOutput: ${res.outputPath}`);
         if (res.subtitlePath) log(`Subtitles: ${res.subtitlePath}`);
       }
     } catch (err) {
+      stopPolling();
       log(`[${new Date().toLocaleTimeString()}] ❌ Error: ${err instanceof Error ? err.message : err}`);
       setCurrentStep(-1);
       setStatus('failed');
+      setPercent(0);
+      setProgressMsg('Error');
     } finally {
       setRunning(false);
     }
@@ -232,10 +285,52 @@ export default function Pipeline() {
               <div className="ci ci-orange"><span className="material-icons-outlined">terminal</span></div>
               <h3>Pipeline Output</h3>
             </div>
+            {(running || status === 'completed') && (
+              <div className="progress-section" style={{ marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
+                  <span>{progressMsg}</span>
+                  <span style={{ fontWeight: 600, color: status === 'completed' ? '#34a853' : 'var(--text-secondary)' }}>{percent}%</span>
+                </div>
+                <div className="progress-bar-track">
+                  <div className="progress-bar-fill" style={{ width: `${percent}%` }}></div>
+                </div>
+              </div>
+            )}
             <div className="result-box">{output}</div>
           </div>
         </div>
       </div>
+
+      {/* Video Player - Full Width */}
+      {videoUrl && status === 'completed' && (
+        <div className="card" ref={videoRef} style={{ marginTop: 24 }}>
+          <div className="card-title">
+            <div className="ci ci-green"><span className="material-icons-outlined">movie</span></div>
+            <h3>Generated Video</h3>
+            <span className="badge badge-completed">Ready</span>
+          </div>
+          <video
+            controls
+            autoPlay
+            style={{ width: '100%', borderRadius: 8, background: '#000', maxHeight: 500 }}
+            src={videoUrl}
+          >
+            Your browser does not support the video tag.
+          </video>
+          <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+            <a href={videoUrl} download className="btn btn-primary" style={{ textDecoration: 'none' }}>
+              <span className="material-icons-outlined" style={{ fontSize: 16 }}>download</span> Download MP4
+            </a>
+            {result?.subtitlePath && (
+              <a href={getMediaUrl(result.subtitlePath)} download className="btn btn-outline" style={{ textDecoration: 'none' }}>
+                <span className="material-icons-outlined" style={{ fontSize: 16 }}>subtitles</span> Download SRT
+              </a>
+            )}
+          </div>
+        </div>
+      )
+
+      }
 
       {/* Processing Overlay */}
       {running && (
@@ -244,9 +339,15 @@ export default function Pipeline() {
             <div className="proc-spin"></div>
             <div className="proc-title">Processing Pipeline</div>
             <div className="proc-sub">Generating narrated video from your presentation</div>
+            <div className="proc-percent" style={{ fontSize: 32, fontWeight: 700, color: 'var(--primary)', margin: '12px 0 4px' }}>
+              {percent}%
+            </div>
+            <div className="progress-bar-track" style={{ width: '80%', margin: '0 auto 16px' }}>
+              <div className="progress-bar-fill" style={{ width: `${percent}%` }}></div>
+            </div>
             <div className="proc-step">
               <span className="material-icons-outlined" style={{ fontSize: 16 }}>sync</span>
-              {STEPS[currentStep]?.label ?? 'Initializing'}...
+              {progressMsg || STEPS[currentStep]?.label || 'Initializing'}
             </div>
           </div>
         </div>

@@ -38,11 +38,14 @@ public class SpeechService(ILogger<SpeechService> logger)
             };
 
             using var proc = Process.Start(psi)!;
+            var stderrTask = proc.StandardError.ReadToEndAsync();
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
             await proc.WaitForExitAsync();
+            var err = await stderrTask;
+            await stdoutTask;
 
             if (proc.ExitCode != 0 || !File.Exists(tempMp3))
             {
-                var err = await proc.StandardError.ReadToEndAsync();
                 logger.LogWarning("edge-tts failed: {Err}", err);
                 return null;
             }
@@ -59,6 +62,8 @@ public class SpeechService(ILogger<SpeechService> logger)
                     CreateNoWindow = true
                 };
                 using var wavProc = Process.Start(wavPsi)!;
+                await wavProc.StandardError.ReadToEndAsync();
+                await wavProc.StandardOutput.ReadToEndAsync();
                 await wavProc.WaitForExitAsync();
 
                 if (File.Exists(tempWav))

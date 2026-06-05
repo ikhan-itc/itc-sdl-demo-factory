@@ -62,8 +62,11 @@ public static class FFmpegHelper
         };
 
         using var proc = Process.Start(psi)!;
-        var stderr = await proc.StandardError.ReadToEndAsync();
+        var stderrTask = proc.StandardError.ReadToEndAsync();
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
         await proc.WaitForExitAsync();
+        var stderr = await stderrTask;
+        await stdoutTask;
 
         if (proc.ExitCode != 0)
             logger?.LogError("FFmpeg failed [{Desc}] (exit {Code}): {Stderr}", description, proc.ExitCode, stderr);
@@ -82,8 +85,11 @@ public static class FFmpegHelper
         };
 
         using var proc = Process.Start(psi)!;
-        var output = await proc.StandardOutput.ReadToEndAsync();
+        var outputTask = proc.StandardOutput.ReadToEndAsync();
+        var stderrTask = proc.StandardError.ReadToEndAsync();
         await proc.WaitForExitAsync();
+        var output = await outputTask;
+        await stderrTask;
 
         return double.TryParse(output.Trim(), System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 5.0;

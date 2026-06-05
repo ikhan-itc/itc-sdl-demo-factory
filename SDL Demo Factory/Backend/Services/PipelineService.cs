@@ -14,16 +14,24 @@ public class PipelineService(
     public async Task<PipelineResult> RunAsync(DemoDeck deck)
     {
         var result = new PipelineResult();
+        var id = deck.DeckId;
         logger.LogInformation("Starting pipeline for deck: {Name}", deck.Name);
+
+        void Report(int pct, string step, string msg)
+        {
+            ProgressStore.Update(id, pct, step, msg);
+            logger.LogInformation("[{Pct}%] {Step}: {Msg}", pct, step, msg);
+        }
 
         try
         {
             if (!File.Exists(deck.PptxPath))
                 throw new FileNotFoundException($"PPTX not found: {deck.PptxPath}");
 
-            // Step 1: Extract scripts from PPTX
-            logger.LogInformation("[1/4] Extracting scripts from PPTX...");
+            // Step 1: Extract scripts from PPTX (0-15%)
+            Report(5, "Script", "Extracting scripts from PPTX...");
             var scripts = ExtractScript(deck.PptxPath);
+            Report(15, "Script", $"Extracted {scripts.Count} slides");
 
             var slides = deck.Slides.Count > 0
                 ? deck.Slides
@@ -35,14 +43,23 @@ public class PipelineService(
                     Script = s.NarrationText
                 }).ToList();
 
-            // Step 2: Generate speech for each slide
-            logger.LogInformation("[2/4] Generating speech for {Count} slides...", slides.Count);
+            // Step 2: Generate SSML (15-25%)
+            Report(18, "SSML", "Generating SSML markup...");
+            var ssmlList = slides.Select(GenerateSsml).ToList();
+            Report(25, "SSML", $"Generated SSML for {ssmlList.Count} slides");
+
+            // Step 3: Generate speech for each slide (25-60%)
+            Report(25, "TTS", $"Generating speech for {slides.Count} slides...");
             var tempDir = Path.Combine(Path.GetTempPath(), $"demofactory_{Guid.NewGuid():N}");
             Directory.CreateDirectory(tempDir);
             var audioFiles = new List<string>();
 
-            foreach (var slide in slides)
+            for (int i = 0; i < slides.Count; i++)
             {
+                var slide = slides[i];
+                var pct = 25 + (int)((i + 1.0) / slides.Count * 35);
+                Report(pct, "TTS", $"Generating audio for slide {i + 1}/{slides.Count}...");
+
                 var narration = GeneratePresenterNarration(slide);
                 var ssml = GenerateSsml(slide);
                 var plainText = StripSsmlToText(ssml);
@@ -53,16 +70,18 @@ public class PipelineService(
                 audioFiles.Add(audioPath);
             }
 
-            // Step 3: Export video
-            logger.LogInformation("[3/4] Exporting video...");
+            // Step 4: Export video (60-95%)
+            Report(62, "PPT", "Exporting slide images...");
             var outputPath = !string.IsNullOrWhiteSpace(deck.OutputVideoPath)
                 ? deck.OutputVideoPath
                 : Path.ChangeExtension(deck.PptxPath, ".mp4");
 
-            var videoPath = await videoExport.ExportVideoAsync(deck.PptxPath, audioFiles, outputPath);
+            Report(70, "Video", "Rendering video segments...");
+            var videoPath = await videoExport.ExportVideoAsync(deck.PptxPath, audioFiles, outputPath,
+                (pct, msg) => Report(60 + (int)(pct * 0.35), pct < 50 ? "PPT" : "Video", msg));
 
-            // Step 4: Done
-            logger.LogInformation("[4/4] Pipeline complete!");
+            // Step 5: Done (100%)
+            Report(100, "Done", "Pipeline complete!");
             result.Success = true;
             result.Message = $"Pipeline completed for '{deck.Name}'. {slides.Count} slides processed.";
             result.OutputPath = videoPath;
@@ -72,6 +91,7 @@ public class PipelineService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Pipeline failed for deck {Name}", deck.Name);
+            Report(0, "Failed", ex.Message);
             result.Success = false;
             result.Message = $"Pipeline failed: {ex.Message}";
             result.Errors.Add(ex.ToString());
