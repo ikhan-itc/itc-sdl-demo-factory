@@ -15,6 +15,7 @@ function AppLayout() {
         <div className="top-header-inner">
           <div className="top-header-left">
             <div className="header-brand">
+              <img src="/images/itc-logo-full.png" alt="ITC Worldwide" style={{ height: 24 }} />
               <div className="brand-text">
                 <span className="brand-name">Demo Factory</span>
                 <span className="brand-sub">Automated Video Pipeline</span>
@@ -22,7 +23,7 @@ function AppLayout() {
             </div>
           </div>
           <div className="top-header-right">
-            <div className="header-powered">Powered by ITC</div>
+            <div className="header-powered"><img src="/images/itc-logo.png" alt="ITC" style={{ height: 14, opacity: 0.7 }} /> Powered by ITC</div>
             <div className="header-chip"><span className="dot"></span> Online</div>
           </div>
         </div>

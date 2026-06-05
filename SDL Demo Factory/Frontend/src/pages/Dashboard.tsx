@@ -158,6 +158,11 @@ export default function Dashboard() {
       </div>
 
       <div className="main-footer">
+        <div className="footer-brand">
+          <img src="/images/itc-logo.png" alt="ITC" style={{ height: 16 }} />
+          <strong style={{ color: 'var(--text-secondary)' }}>ITC Worldwide</strong>
+          <span>· Advisory · Business Consulting · Managed Services</span>
+        </div>
         <div>Powered by ITC Worldwide · Demo Factory v2.0 · .NET 10 · Edge TTS · FFmpeg</div>
       </div>
     </>

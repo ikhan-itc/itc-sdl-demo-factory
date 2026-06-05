@@ -55,9 +55,9 @@ export default function Landing() {
       {/* Landing Nav */}
       <nav className="landing-nav">
         <Link to="/" className="landing-nav-brand">
-          <span className="brand-name">Demo Factory</span>
+          <img src="/images/itc-logo-full.png" alt="ITC Worldwide" style={{ height: 28 }} />
           <span className="brand-pipe">|</span>
-          <span className="brand-product">ITC Worldwide</span>
+          <span className="brand-product">Demo Factory</span>
         </Link>
         <div className="landing-nav-links">
           <a href="#pipeline-section">Pipeline</a>
@@ -204,8 +204,10 @@ export default function Landing() {
       </section>
 
       {/* Footer */}
-      <div className="landing-footer">
-        <p>Advisory · Business Consulting · Managed Services · Demo Factory v2.0</p>
+      <div className="landing-footer">        <div className="landing-footer-brand">
+          <img src="/images/itc-logo.png" alt="ITC" style={{ height: 20, opacity: 0.6 }} />
+          <span>ITC Worldwide</span>
+        </div>        <p>Advisory · Business Consulting · Managed Services · Demo Factory v2.0</p>
       </div>
     </div>
   );

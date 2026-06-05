@@ -36,6 +36,7 @@ export default function Sidebar() {
         ))}
       </div>
       <div className="sidebar-footer">
+        <img src="/images/itc-logo.png" alt="ITC" style={{ height: 18 }} />
         <div className="sidebar-footer-text">
           <strong>ITC Worldwide</strong><br/>Demo Factory v2.0
         </div>

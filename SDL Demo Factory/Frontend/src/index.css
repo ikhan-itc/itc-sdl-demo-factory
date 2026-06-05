@@ -703,6 +703,15 @@ textarea { resize: vertical; min-height: 80px; }
     text-align: center; padding: 24px; font-size: 11px; color: var(--text-muted);
     border-top: 1px solid var(--border-light); margin-top: 40px;
 }
+.main-footer .footer-brand {
+    display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 6px;
+}
+
+/* Landing footer brand */
+.landing-footer-brand {
+    display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px;
+}
+.landing-footer-brand span { font-size: 14px; color: #5f6368; font-weight: 500; }
 
 /* Responsive */
 @media (max-width: 768px) {
