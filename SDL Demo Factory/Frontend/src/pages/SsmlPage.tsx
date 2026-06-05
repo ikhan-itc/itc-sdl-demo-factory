@@ -2,19 +2,24 @@ import { useState } from 'react';
 import { generateSsml, type SlideData } from '../api';
 
 export default function SsmlPage() {
-  const [slide, setSlide] = useState<SlideData>({
-    slideId: 'slide_1',
-    title: '',
-    bulletPoints: [''],
-    script: '',
-    slideNumber: 1,
-  });
-  const [ssml, setSsml] = useState('');
+  const [slideId, setSlideId] = useState('');
+  const [title, setTitle] = useState('');
+  const [bullets, setBullets] = useState('');
+  const [script, setScript] = useState('');
+  const [slideNum, setSlideNum] = useState('');
+  const [ssml, setSsml] = useState('// SSML output will appear here...');
   const [loading, setLoading] = useState(false);
 
   const handleGenerate = async () => {
     setLoading(true);
     try {
+      const slide: SlideData = {
+        slideId: slideId || 'slide_1',
+        title: title,
+        bulletPoints: bullets.split('\n').filter(b => b.trim()),
+        script: script,
+        slideNumber: parseInt(slideNum) || 1,
+      };
       const result = await generateSsml(slide);
       setSsml(result);
     } catch (err) {
@@ -24,65 +29,48 @@ export default function SsmlPage() {
     }
   };
 
-  const updateBullet = (i: number, value: string) => {
-    setSlide(prev => ({
-      ...prev,
-      bulletPoints: prev.bulletPoints.map((b, idx) => idx === i ? value : b),
-    }));
-  };
-
-  const addBullet = () => setSlide(prev => ({ ...prev, bulletPoints: [...prev.bulletPoints, ''] }));
-  const removeBullet = (i: number) => setSlide(prev => ({ ...prev, bulletPoints: prev.bulletPoints.filter((_, idx) => idx !== i) }));
-
   return (
     <>
       <div className="page-header">
-        <h2>SSML Generator</h2>
-        <p>Generate Speech Synthesis Markup Language from slide data</p>
+        <div>
+          <h2><span className="material-icons-outlined">code</span> SSML Generator</h2>
+          <div className="breadcrumb">Home / SSML Markup Generator</div>
+        </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 24 }}>
-        <div className="form-group">
-          <label>Slide Title</label>
-          <input className="form-input" placeholder="Slide title" value={slide.title ?? ''} onChange={e => setSlide(s => ({ ...s, title: e.target.value }))} />
-        </div>
-
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <label style={{ fontSize: 13, fontWeight: 600 }}>Bullet Points</label>
-            <button className="btn btn-outline" onClick={addBullet} style={{ padding: '4px 10px', fontSize: 12 }}>+ Add</button>
-          </div>
-          {slide.bulletPoints.map((b, i) => (
-            <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-              <input className="form-input" placeholder={`Bullet ${i + 1}`} value={b} onChange={e => updateBullet(i, e.target.value)} />
-              {slide.bulletPoints.length > 1 && (
-                <button className="btn-remove" onClick={() => removeBullet(i)}>
-                  <span className="material-icons-outlined" style={{ fontSize: 16 }}>close</span>
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-
-        <div className="form-group">
-          <label>Script / Speaker Notes (optional)</label>
-          <textarea className="form-input" placeholder="Custom narration script..." value={slide.script ?? ''} onChange={e => setSlide(s => ({ ...s, script: e.target.value }))} />
-        </div>
-
-        <button className="btn btn-primary" onClick={handleGenerate} disabled={loading}>
-          <span className="material-icons-outlined">{loading ? 'hourglass_top' : 'code'}</span>
-          {loading ? 'Generating...' : 'Generate SSML'}
-        </button>
-      </div>
-
-      {ssml && (
+      <div className="grid-1-1">
         <div className="card">
-          <h3 style={{ marginBottom: 12, fontSize: 16, fontWeight: 700 }}>Generated SSML</h3>
-          <pre className="console" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-            {ssml}
-          </pre>
+          <div className="card-title">
+            <div className="ci ci-orange"><span className="material-icons-outlined">code</span></div>
+            <h3>SSML Generator</h3>
+            <span className="tag">WBS 4.2</span>
+          </div>
+          <p className="section-desc">Generates SSML markup with bookmark cue tags for neural TTS.</p>
+          <label>Slide ID</label>
+          <input type="text" placeholder="e.g. slide1" value={slideId} onChange={e => setSlideId(e.target.value)} />
+          <label>Slide Title</label>
+          <input type="text" placeholder="e.g. Demo Factory Overview" value={title} onChange={e => setTitle(e.target.value)} />
+          <label>Bullet Points (one per line)</label>
+          <textarea rows={4} placeholder={"Automated narration\nCue-based animations\nReal-time sync"} value={bullets} onChange={e => setBullets(e.target.value)} />
+          <label>Narration Script</label>
+          <textarea rows={3} placeholder="Welcome to Demo Factory..." value={script} onChange={e => setScript(e.target.value)} />
+          <label>Slide Number</label>
+          <input type="text" placeholder="1" value={slideNum} onChange={e => setSlideNum(e.target.value)} />
+          <div className="btn-group">
+            <button className="btn btn-primary" onClick={handleGenerate} disabled={loading}>
+              <span className="material-icons-outlined" style={{ fontSize: 16 }}>{loading ? 'hourglass_top' : 'music_note'}</span>
+              {loading ? 'Generating...' : 'Generate SSML'}
+            </button>
+          </div>
         </div>
-      )}
+        <div className="card">
+          <div className="card-title">
+            <div className="ci ci-green"><span className="material-icons-outlined">data_object</span></div>
+            <h3>Generated SSML Output</h3>
+          </div>
+          <div className="result-box">{ssml}</div>
+        </div>
+      </div>
     </>
   );
 }

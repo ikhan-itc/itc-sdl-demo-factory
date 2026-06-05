@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 export default function Video() {
   const [videoPath, setVideoPath] = useState('');
@@ -6,43 +7,52 @@ export default function Video() {
 
   const loadVideo = () => {
     if (!videoPath.trim()) return;
-    // For local files, use the media endpoint
     setVideoUrl(`/api/media/${encodeURIComponent(videoPath)}`);
   };
 
   return (
     <>
       <div className="page-header">
-        <h2>Video Output</h2>
-        <p>Preview and download generated videos</p>
-      </div>
-
-      <div className="card" style={{ marginBottom: 24 }}>
-        <div className="form-group">
-          <label>Video File Path</label>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input className="form-input" placeholder="Path to .mp4 file" value={videoPath} onChange={e => setVideoPath(e.target.value)} />
-            <button className="btn btn-primary" onClick={loadVideo}>
-              <span className="material-icons-outlined">play_circle</span>
-              Load
-            </button>
-          </div>
+        <div>
+          <h2><span className="material-icons-outlined">videocam</span> Video Output</h2>
+          <div className="breadcrumb">Home / Generated Videos</div>
         </div>
       </div>
 
-      {videoUrl && (
-        <div className="card">
-          <h3 style={{ marginBottom: 16, fontSize: 16, fontWeight: 700 }}>Video Player</h3>
-          <div className="video-container">
-            <video controls src={videoUrl}>
+      {videoUrl ? (
+        <div className="video-card">
+          <div className="card-title" style={{ padding: '16px 20px', marginBottom: 0, borderBottom: 'none' }}>
+            <div className="ci ci-blue"><span className="material-icons-outlined">movie</span></div>
+            <h3>Generated Video</h3>
+          </div>
+          <div style={{ background: '#000' }}>
+            <video controls src={videoUrl} style={{ width: '100%', display: 'block', maxHeight: 480 }}>
               Your browser does not support video playback.
             </video>
           </div>
-          <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
-            <a href={videoUrl} download className="btn btn-outline">
-              <span className="material-icons-outlined">download</span>
-              Download MP4
+          <div className="video-controls">
+            <a href={videoUrl} download className="btn btn-success">
+              <span className="material-icons-outlined" style={{ fontSize: 16 }}>download</span> Download MP4
             </a>
+          </div>
+        </div>
+      ) : (
+        <div className="card">
+          <div className="empty-state">
+            <span className="material-icons-outlined">videocam_off</span>
+            <div style={{ fontSize: 13, marginBottom: 16 }}>No videos generated yet. Run the pipeline to produce a narrated video, or load a video file below.</div>
+          </div>
+          <div style={{ maxWidth: 500, margin: '0 auto' }}>
+            <label>Video File Path</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input type="text" placeholder="Path to .mp4 file" value={videoPath} onChange={e => setVideoPath(e.target.value)} style={{ marginBottom: 0 }} />
+              <button className="btn btn-primary" onClick={loadVideo}>
+                <span className="material-icons-outlined" style={{ fontSize: 16 }}>play_circle</span> Load
+              </button>
+            </div>
+          </div>
+          <div style={{ textAlign: 'center', marginTop: 16 }}>
+            <Link to="/pipeline" className="btn btn-primary">Go to Pipeline</Link>
           </div>
         </div>
       )}

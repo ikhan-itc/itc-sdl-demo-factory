@@ -10,12 +10,28 @@ import Settings from './pages/Settings';
 
 function AppLayout() {
   return (
-    <div className="app-layout">
+    <>
+      <header className="top-header">
+        <div className="top-header-inner">
+          <div className="top-header-left">
+            <div className="header-brand">
+              <div className="brand-text">
+                <span className="brand-name">Demo Factory</span>
+                <span className="brand-sub">Automated Video Pipeline</span>
+              </div>
+            </div>
+          </div>
+          <div className="top-header-right">
+            <div className="header-powered">Powered by ITC</div>
+            <div className="header-chip"><span className="dot"></span> Online</div>
+          </div>
+        </div>
+      </header>
       <Sidebar />
       <main className="main-content">
         <Outlet />
       </main>
-    </div>
+    </>
   );
 }
 
