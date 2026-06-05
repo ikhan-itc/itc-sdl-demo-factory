@@ -8,15 +8,6 @@ obj/
 *.exe
 *.pdb
 *.log
-publish/
-out/
-
-## Azure Functions
-local.settings.json
-
-## Node
-node_modules/
-dist/
 
 ## IDE
 .vs/
@@ -28,8 +19,25 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 
-## Media outputs
-*.mp4
-*.wav
-*.mp3
-*.srt
+## Build
+publish/
+out/
+
+## Azure Functions
+local.settings.json
+
+## Generated pipeline outputs
+DemoFactory.Api/wwwroot/demo/audio/
+DemoFactory.Api/wwwroot/demo/slides/
+DemoFactory.Api/wwwroot/demo/uploads/
+DemoFactory.Api/wwwroot/demo/*.mp4
+DemoFactory.Api/wwwroot/demo/*.srt
+DemoFactory.Api/wwwroot/demo/*.pptx
+
+## Documents
+*.docx
+*.pdf
+
+## Old UI backups
+DemoFactory.Api/wwwroot/index.old.html
+DemoFactory.Api/wwwroot/index.v2.html
