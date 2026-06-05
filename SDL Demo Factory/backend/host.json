@@ -1,0 +1,14 @@
+{
+  "version": "2.0",
+  "extensions": {
+    "http": {
+      "routePrefix": "api",
+      "maxOutstandingRequests": 200,
+      "maxConcurrentRequests": 100
+    }
+  },
+  "Host": {
+    "CORS": "http://localhost:5173,http://localhost:3000",
+    "CORSCredentials": false
+  }
+}

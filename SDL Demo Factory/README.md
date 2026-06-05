@@ -1,184 +1,76 @@
-# Demo Factory — Automated PPT Narration & Timing Orchestration
+# SDL Demo Factory
 
-**ITC Enterprise Solution | SDL WBS Implementation**  
-Built on: Azure Speech · Power Platform · Dataverse · OpenXML · .NET 8
+**Automated PPTX → Narrated MP4 Pipeline**
 
----
+Upload a PowerPoint presentation and get a fully narrated video with subtitles — powered by Neural TTS, FFmpeg, and PowerPoint COM automation.
 
-## Solution Architecture
-
-```
-DemoFactory.Solution
-├── DemoFactory.Core          → Domain models + interfaces
-├── DemoFactory.Services      → SSML, TTS, Timing, PowerPoint, Orchestration
-├── DemoFactory.Api           → ASP.NET Core Web API (entry point)
-├── DemoFactory.Functions     → Azure Functions isolated worker (timing extraction)
-├── DemoFactory.Data          → Dataverse integration
-├── DemoFactory.Infrastructure→ Azure Key Vault + Blob Storage
-└── DemoFactory.CLI           → VS Code console runner / local dev tool
-```
-
----
-
-## Pipeline Flow (WBS Phases 4.1 → 4.7)
+## Architecture
 
 ```
-Upload PPTX/Script
-      ↓
-[4.1] Extract script per slide (Open XML)
-      ↓
-[4.2] Generate SSML with <bookmark> cues
-      ↓
-[4.3] Azure TTS → MP3 audio per slide
-      ↓
-[4.4] Azure Function → capture bookmark offsets → seconds
-      ↓
-[4.5] Store TimingMap in Dataverse
-      ↓
-[4.6] Power Automate / OrchestrationService coordinates flow
-      ↓
-[4.7] Apply animation delays to PPTX (Open XML)
+SDL Demo Factory/
+├── backend/          .NET 10 Azure Function App (Isolated Worker)
+│   ├── Functions/    HTTP trigger functions (Pipeline, Slides, Media)
+│   ├── Services/     Speech, Video export, Pipeline orchestration
+│   └── Models/       Domain models
+└── frontend/         React 19 + Vite + TypeScript
+    └── src/
+        ├── pages/    Landing, Dashboard, Pipeline, Slides, SSML, Video, Settings
+        └── components/  Sidebar layout
 ```
 
----
+## Getting Started
 
-## Prerequisites
-
-| Tool | Version |
-|------|---------|
-| .NET SDK | 8.0+ |
-| Azure Speech resource | any region |
-| Azure Storage Account | for audio blobs |
-| Azure Functions Core Tools | v4 |
-| Power Platform environment | Dataverse enabled |
-
----
-
-## Quick Start
-
-### 1. Configure Secrets
-
-Use .NET User Secrets (never commit real keys):
+### Backend (Function App)
 
 ```bash
-cd DemoFactory.Api
-dotnet user-secrets set "Azure:SpeechKey" "<your-key>"
-dotnet user-secrets set "Azure:SpeechRegion" "eastus"
-dotnet user-secrets set "Azure:StorageConnectionString" "<conn-string>"
-dotnet user-secrets set "Dataverse:ConnectionString" "<dataverse-conn>"
+cd backend
+dotnet build
+func start
 ```
 
-### 2. Run the API
+Runs on `http://localhost:7071`
+
+### Frontend (React)
 
 ```bash
-cd DemoFactory.Api
-dotnet run
-# Swagger UI → https://localhost:5001/swagger
+cd frontend
+npm install
+npm run dev
 ```
 
-### 3. Run the CLI (local dev / simulation)
+Runs on `http://localhost:5173` with API proxy to backend.
 
-```bash
-cd DemoFactory.CLI
-dotnet run [optional-path-to.pptx]
-```
+## Pipeline Flow
 
-### 4. Deploy the Azure Function
-
-```bash
-cd DemoFactory.Functions
-func start          # local test
-func azure functionapp publish <app-name>
-```
-
----
+1. **Upload PPTX** — Upload or specify path to PowerPoint file
+2. **Extract Script** — Parse slides, titles, bullets, speaker notes via OpenXML
+3. **Generate Speech** — Neural TTS (edge-tts) with SAPI fallback
+4. **Render Video** — FFmpeg + PowerPoint COM slide export → MP4
+5. **Subtitles** — Auto-generated SRT synced to narration
+6. **Audio Normalization** — EBU R128 loudnorm at -16 LUFS
 
 ## API Endpoints
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| POST | `/api/pipeline/run` | Run full narration pipeline for a DemoDeck |
-| POST | `/api/slides/extract-script` | Extract script blocks from a PPTX |
-| POST | `/api/slides/generate-ssml` | Generate SSML for a single Slide |
+| POST | `/api/pipeline/run` | Run full pipeline |
+| POST | `/api/pipeline/upload` | Upload PPTX file |
+| POST | `/api/slides/extract-script` | Extract script from PPTX |
+| POST | `/api/slides/generate-ssml` | Generate SSML from slide |
+| GET | `/api/media/{path}` | Serve output files |
 
-### Example — Run Pipeline
+## Tech Stack
 
-```json
-POST /api/pipeline/run
-{
-  "name": "Q2 Sales Demo",
-  "pptxPath": "C:\\demos\\q2-sales.pptx",
-  "slides": []
-}
-```
+- **Backend**: .NET 10, Azure Functions v4 Isolated Worker
+- **Frontend**: React 19, Vite 8, TypeScript
+- **TTS**: Microsoft Edge Neural TTS (en-US-AriaNeural)
+- **Video**: FFmpeg (libx264, AAC), PowerPoint COM
+- **PPTX**: DocumentFormat.OpenXml 3.1.0
 
----
+## Requirements
 
-## Dataverse Schema
-
-Table: `itc_slidetiming`
-
-| Column | Type | Description |
-|--------|------|-------------|
-| `itc_slideid` | Text | Slide identifier (e.g. `deck1_slide2`) |
-| `itc_cuetimings` | Multiline Text | JSON: `{ "title": 0.5, "point1": 2.0 }` |
-| `itc_audiofilereference` | URL | Azure Blob URI of the MP3 |
-
----
-
-## Azure Function Contract
-
-**POST** `/api/timing/extract`
-
-Request:
-```json
-{
-  "slideId": "slide1",
-  "bookmarkEvents": [
-    { "bookmarkName": "slide1_title", "audioOffset": 5000000 },
-    { "bookmarkName": "slide1_point1", "audioOffset": 20000000 }
-  ]
-}
-```
-
-Response (`TimingMap`):
-```json
-{
-  "slideId": "slide1",
-  "cueTimings": {
-    "slide1_title": 0.5,
-    "slide1_point1": 2.0
-  }
-}
-```
-
-> `audioOffset` is in 100-nanosecond ticks (Azure Speech SDK format).
-
----
-
-## Security Notes
-
-- Secrets are never stored in `appsettings.json` — use **Azure Key Vault** in production and **.NET User Secrets** locally.
-- Azure services use **`DefaultAzureCredential`** (Managed Identity in Azure, developer identity locally).
-- The Azure Function uses `AuthorizationLevel.Function` — requires a function key in production calls.
-
----
-
-## WBS → Component Mapping
-
-| WBS Phase | C# Component |
-|-----------|-------------|
-| 1. Initiation | `DemoDeck`, `DeckStatus` |
-| 2. Requirements (FDD) | `IServices.cs` interfaces |
-| 3. Design (TDD) | Core models + service contracts |
-| 4.1 Script Processing | `PowerPointService.ExtractScriptAsync` |
-| 4.2 SSML Generator | `SsmlService` |
-| 4.3 Azure TTS | `SpeechService` |
-| 4.4 Timing Extraction | `ExtractTimingFunction` (Azure Functions) |
-| 4.5 Dataverse Storage | `DataverseService` |
-| 4.6 Orchestration | `OrchestrationService` |
-| 4.7 PPT Automation | `PowerPointService.ApplyTimings` |
-| 5–6. Integration & Testing | API endpoints + CLI runner |
-| 7. Deployment | Azure Functions + ASP.NET Core API |
-| 8. Operations | Logging throughout all services |
-| 9. Infrastructure | `KeyVaultSecretProvider`, `BlobAudioStorageService` |
+- .NET 10 SDK
+- Node.js 20+
+- FFmpeg (auto-detected via WinGet/PATH)
+- edge-tts (`pip install edge-tts`)
+- Microsoft PowerPoint (optional, for COM slide export)
