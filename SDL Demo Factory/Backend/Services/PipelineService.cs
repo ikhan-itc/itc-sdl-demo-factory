@@ -9,6 +9,7 @@ namespace DemoFactory.Functions.Services;
 public class PipelineService(
     SpeechService speech,
     VideoExportService videoExport,
+    StorageService storage,
     ILogger<PipelineService> logger)
 {
     public async Task<PipelineResult> RunAsync(DemoDeck deck)
@@ -25,68 +26,101 @@ public class PipelineService(
 
         try
         {
-            if (!File.Exists(deck.PptxPath))
-                throw new FileNotFoundException($"PPTX not found: {deck.PptxPath}");
-
-            // Step 1: Extract scripts from PPTX (0-15%)
-            Report(5, "Script", "Extracting scripts from PPTX...");
-            var scripts = ExtractScript(deck.PptxPath);
-            Report(15, "Script", $"Extracted {scripts.Count} slides");
-
-            var slides = deck.Slides.Count > 0
-                ? deck.Slides
-                : scripts.Select(s => new Slide
-                {
-                    SlideId = s.SlideId,
-                    Title = s.TitleText,
-                    BulletPoints = s.BulletPoints,
-                    Script = s.NarrationText
-                }).ToList();
-
-            // Step 2: Generate SSML (15-25%)
-            Report(18, "SSML", "Generating SSML markup...");
-            var ssmlList = slides.Select(GenerateSsml).ToList();
-            Report(25, "SSML", $"Generated SSML for {ssmlList.Count} slides");
-
-            // Step 3: Generate speech for each slide (25-60%)
-            Report(25, "TTS", $"Generating speech for {slides.Count} slides...");
-            var tempDir = Path.Combine(Path.GetTempPath(), $"demofactory_{Guid.NewGuid():N}");
-            Directory.CreateDirectory(tempDir);
-            var audioFiles = new List<string>();
-
-            for (int i = 0; i < slides.Count; i++)
+            // Resolve the source PPTX to a local file (download from the Data Lake if needed).
+            string localPptx;
+            bool cleanupPptx = false;
+            if (File.Exists(deck.PptxPath))
             {
-                var slide = slides[i];
-                var pct = 25 + (int)((i + 1.0) / slides.Count * 35);
-                Report(pct, "TTS", $"Generating audio for slide {i + 1}/{slides.Count}...");
-
-                var narration = GeneratePresenterNarration(slide);
-                var ssml = GenerateSsml(slide);
-                var plainText = StripSsmlToText(ssml);
-                var audioData = await speech.GenerateSpeechAsync(plainText);
-
-                var audioPath = Path.Combine(tempDir, $"{slide.SlideId}.wav");
-                await File.WriteAllBytesAsync(audioPath, audioData);
-                audioFiles.Add(audioPath);
+                localPptx = deck.PptxPath;
+            }
+            else if (!string.IsNullOrWhiteSpace(deck.UserId) && storage.IsConfigured)
+            {
+                Report(3, "Script", "Fetching uploaded deck...");
+                localPptx = await storage.DownloadToTempAsync(deck.PptxPath);
+                cleanupPptx = true;
+            }
+            else
+            {
+                throw new FileNotFoundException($"PPTX not found: {deck.PptxPath}");
             }
 
-            // Step 4: Export video (60-95%)
-            Report(62, "PPT", "Exporting slide images...");
-            var outputPath = !string.IsNullOrWhiteSpace(deck.OutputVideoPath)
-                ? deck.OutputVideoPath
-                : Path.ChangeExtension(deck.PptxPath, ".mp4");
+            try
+            {
+                // Step 1: Extract scripts from PPTX (0-15%)
+                Report(5, "Script", "Extracting scripts from PPTX...");
+                var scripts = ExtractScript(localPptx);
+                Report(15, "Script", $"Extracted {scripts.Count} slides");
 
-            Report(70, "Video", "Rendering video segments...");
-            var videoPath = await videoExport.ExportVideoAsync(deck.PptxPath, audioFiles, outputPath,
-                (pct, msg) => Report(60 + (int)(pct * 0.35), pct < 50 ? "PPT" : "Video", msg));
+                var slides = deck.Slides.Count > 0
+                    ? deck.Slides
+                    : scripts.Select(s => new Slide
+                    {
+                        SlideId = s.SlideId,
+                        Title = s.TitleText,
+                        BulletPoints = s.BulletPoints,
+                        Script = s.NarrationText
+                    }).ToList();
 
-            // Step 5: Done (100%)
-            Report(100, "Done", "Pipeline complete!");
-            result.Success = true;
-            result.Message = $"Pipeline completed for '{deck.Name}'. {slides.Count} slides processed.";
-            result.OutputPath = videoPath;
-            var srtPath = Path.ChangeExtension(videoPath, ".srt");
-            if (File.Exists(srtPath)) result.SubtitlePath = srtPath;
+                // Step 2: Generate SSML (15-25%)
+                Report(18, "SSML", "Generating SSML markup...");
+                var ssmlList = slides.Select(GenerateSsml).ToList();
+                Report(25, "SSML", $"Generated SSML for {ssmlList.Count} slides");
+
+                // Step 3: Generate speech for each slide (25-60%)
+                Report(25, "TTS", $"Generating speech for {slides.Count} slides...");
+                var tempDir = Path.Combine(Path.GetTempPath(), $"demofactory_{Guid.NewGuid():N}");
+                Directory.CreateDirectory(tempDir);
+                var audioFiles = new List<string>();
+
+                for (int i = 0; i < slides.Count; i++)
+                {
+                    var slide = slides[i];
+                    var pct = 25 + (int)((i + 1.0) / slides.Count * 35);
+                    Report(pct, "TTS", $"Generating audio for slide {i + 1}/{slides.Count}...");
+
+                    var ssml = GenerateSsml(slide);
+                    var plainText = StripSsmlToText(ssml);
+                    var audioData = await speech.GenerateSpeechAsync(plainText);
+
+                    var audioPath = Path.Combine(tempDir, $"{slide.SlideId}.wav");
+                    await File.WriteAllBytesAsync(audioPath, audioData);
+                    audioFiles.Add(audioPath);
+                }
+
+                // Step 4: Export video (60-95%)
+                Report(62, "PPT", "Exporting slide images...");
+                var outputPath = Path.ChangeExtension(localPptx, ".mp4");
+
+                Report(70, "Video", "Rendering video segments...");
+                var videoPath = await videoExport.ExportVideoAsync(localPptx, audioFiles, outputPath,
+                    (pct, msg) => Report(60 + (int)(pct * 0.35), pct < 50 ? "PPT" : "Video", msg));
+
+                var srtPath = Path.ChangeExtension(videoPath, ".srt");
+
+                // Step 5: Publish to the user's Data Lake folder (SAS URLs for playback/download)
+                result.OutputPath = videoPath;
+                if (File.Exists(srtPath)) result.SubtitlePath = srtPath;
+
+                if (!string.IsNullOrWhiteSpace(deck.UserId) && storage.IsConfigured && File.Exists(videoPath))
+                {
+                    Report(97, "Video", "Saving to your library...");
+                    var videoBlob = await storage.UploadLocalAsync(deck.UserId, "videos", videoPath);
+                    result.OutputPath = storage.GetSasUrl(videoBlob, TimeSpan.FromDays(7));
+                    if (File.Exists(srtPath))
+                    {
+                        var srtBlob = await storage.UploadLocalAsync(deck.UserId, "videos", srtPath);
+                        result.SubtitlePath = storage.GetSasUrl(srtBlob, TimeSpan.FromDays(7));
+                    }
+                }
+
+                Report(100, "Done", "Pipeline complete!");
+                result.Success = true;
+                result.Message = $"Pipeline completed for '{deck.Name}'. {slides.Count} slides processed.";
+            }
+            finally
+            {
+                if (cleanupPptx) { try { File.Delete(localPptx); } catch { /* best effort */ } }
+            }
         }
         catch (Exception ex)
         {

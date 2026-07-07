@@ -4,6 +4,25 @@ const normalizedApiHost = rawApiBase
   : '';
 const API_BASE = normalizedApiHost ? `${normalizedApiHost}/api` : '/api';
 
+const TOKEN_KEY = 'df_token';
+export function getToken(): string | null { return localStorage.getItem(TOKEN_KEY); }
+export function setToken(t: string): void { localStorage.setItem(TOKEN_KEY, t); }
+export function clearToken(): void { localStorage.removeItem(TOKEN_KEY); }
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const t = getToken();
+  return t ? { ...extra, Authorization: `Bearer ${t}` } : extra;
+}
+
+export interface AuthResult {
+  success: boolean;
+  message: string;
+  token?: string;
+  userId?: string;
+  email?: string;
+  displayName?: string;
+  requiresVerification?: boolean;
+}
+
 export interface DemoDeck {
   deckId?: string;
   name: string;
@@ -40,7 +59,7 @@ export interface ScriptBlock {
 export async function startPipeline(deck: DemoDeck): Promise<{ deckId: string; accepted: boolean }> {
   const res = await fetch(`${API_BASE}/pipeline/run`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(deck),
   });
   if (!res.ok) throw new Error(`Pipeline failed to start: ${res.statusText}`);
@@ -48,7 +67,7 @@ export async function startPipeline(deck: DemoDeck): Promise<{ deckId: string; a
 }
 
 export async function getPipelineResult(deckId: string): Promise<PipelineResult | null> {
-  const res = await fetch(`${API_BASE}/pipeline/result/${encodeURIComponent(deckId)}`);
+  const res = await fetch(`${API_BASE}/pipeline/result/${encodeURIComponent(deckId)}`, { headers: authHeaders() });
   if (res.status === 204) return null;
   if (!res.ok) throw new Error(`Result fetch failed: ${res.statusText}`);
   return res.json();
@@ -61,14 +80,15 @@ export interface ProgressData {
 }
 
 export async function getProgress(deckId: string): Promise<ProgressData> {
-  const res = await fetch(`${API_BASE}/pipeline/progress/${encodeURIComponent(deckId)}`);
+  const res = await fetch(`${API_BASE}/pipeline/progress/${encodeURIComponent(deckId)}`, { headers: authHeaders() });
   if (!res.ok) return { percent: 0, step: 'Unknown', message: 'No data' };
   return res.json();
 }
 
 export function getMediaUrl(filePath: string): string {
+  // Full URL (e.g. Data Lake SAS URL) — use as-is.
+  if (/^https?:\/\//i.test(filePath)) return filePath;
   // Convert absolute Windows path to relative media URL
-  // The ServeMedia endpoint serves from LocalAppData/DemoFactory/ and TempPath
   const normalized = filePath.replace(/\\\\/g, '/').replace(/\\/g, '/');
   // Extract path after DemoFactory/ (e.g. "uploads/timestamp_file.mp4")
   const marker = 'DemoFactory/';
@@ -87,6 +107,7 @@ export async function uploadFile(file: File): Promise<{ path: string; fileName: 
   formData.append('file', file);
   const res = await fetch(`${API_BASE}/pipeline/upload`, {
     method: 'POST',
+    headers: authHeaders(),
     body: formData,
   });
   if (!res.ok) throw new Error(`Upload failed: ${res.statusText}`);
@@ -96,7 +117,7 @@ export async function uploadFile(file: File): Promise<{ path: string; fileName: 
 export async function extractScript(pptxPath: string): Promise<ScriptBlock[]> {
   const res = await fetch(`${API_BASE}/slides/extract-script`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ pptxPath }),
   });
   if (!res.ok) throw new Error(`Extract failed: ${res.statusText}`);
@@ -106,10 +127,42 @@ export async function extractScript(pptxPath: string): Promise<ScriptBlock[]> {
 export async function generateSsml(slide: SlideData): Promise<string> {
   const res = await fetch(`${API_BASE}/slides/generate-ssml`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(slide),
   });
   if (!res.ok) throw new Error(`SSML generation failed: ${res.statusText}`);
   const data = await res.json();
   return data.ssml;
+}
+
+export async function registerUser(email: string, password: string, displayName?: string): Promise<AuthResult> {
+  const res = await fetch(`${API_BASE}/auth/register`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, displayName }),
+  });
+  return res.json();
+}
+
+export async function verifyEmail(email: string, code: string): Promise<AuthResult> {
+  const res = await fetch(`${API_BASE}/auth/verify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code }),
+  });
+  return res.json();
+}
+
+export async function resendCode(email: string): Promise<AuthResult> {
+  const res = await fetch(`${API_BASE}/auth/resend`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  return res.json();
+}
+
+export async function loginUser(email: string, password: string): Promise<AuthResult> {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  return res.json();
 }

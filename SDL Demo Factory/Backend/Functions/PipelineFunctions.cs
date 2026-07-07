@@ -7,18 +7,21 @@ using Microsoft.Extensions.Logging;
 
 namespace DemoFactory.Functions;
 
-public class PipelineFunctions(PipelineService pipeline, ILogger<PipelineFunctions> logger)
+public class PipelineFunctions(PipelineService pipeline, StorageService storage, TokenService tokens, ILogger<PipelineFunctions> logger)
 {
     [Function("PipelineRun")]
     public async Task<IActionResult> Run(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "pipeline/run")] HttpRequest req)
     {
-        logger.LogInformation("Pipeline run triggered");
+        var userId = AuthHelper.GetUserId(req, tokens);
+        if (userId == null) return new UnauthorizedResult();
+        logger.LogInformation("Pipeline run triggered for user {User}", userId);
 
         var deck = await req.ReadFromJsonAsync<DemoDeck>();
         if (deck == null)
             return new BadRequestObjectResult(new { error = "Invalid request body" });
 
+        deck.UserId = userId;
         if (string.IsNullOrWhiteSpace(deck.DeckId))
             deck.DeckId = Guid.NewGuid().ToString();
 
@@ -75,28 +78,20 @@ public class PipelineFunctions(PipelineService pipeline, ILogger<PipelineFunctio
     public async Task<IActionResult> Upload(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "pipeline/upload")] HttpRequest req)
     {
-        logger.LogInformation("File upload triggered");
+        var userId = AuthHelper.GetUserId(req, tokens);
+        if (userId == null) return new UnauthorizedResult();
+        logger.LogInformation("File upload triggered for user {User}", userId);
 
         var file = req.Form.Files.FirstOrDefault();
         if (file == null || file.Length == 0)
             return new BadRequestObjectResult(new { error = "No file uploaded" });
 
-        var uploadsDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "DemoFactory", "uploads");
-        Directory.CreateDirectory(uploadsDir);
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
+        var fileName = $"{timestamp}_{Path.GetFileName(file.FileName)}";
+        await using var stream = file.OpenReadStream();
+        var blobPath = await storage.UploadAsync(userId, "uploads", fileName, stream);
 
-        var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-        var sanitizedName = Path.GetFileName(file.FileName);
-        var fileName = $"{timestamp}_{sanitizedName}";
-        var filePath = Path.Combine(uploadsDir, fileName);
-
-        using (var stream = File.Create(filePath))
-        {
-            await file.CopyToAsync(stream);
-        }
-
-        logger.LogInformation("Uploaded {File} ({Size} bytes)", fileName, file.Length);
-        return new OkObjectResult(new { path = filePath, fileName, size = file.Length });
+        logger.LogInformation("Uploaded {File} ({Size} bytes) to {Blob}", fileName, file.Length, blobPath);
+        return new OkObjectResult(new { path = blobPath, fileName, size = file.Length });
     }
 }

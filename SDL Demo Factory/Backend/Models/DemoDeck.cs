@@ -5,6 +5,7 @@ public enum DeckStatus { Pending, Processing, Completed, Failed }
 public class DemoDeck
 {
     public string DeckId { get; set; } = Guid.NewGuid().ToString();
+    public string? UserId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string PptxPath { get; set; } = string.Empty;
     public List<Slide> Slides { get; set; } = [];
