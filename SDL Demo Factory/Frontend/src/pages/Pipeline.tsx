@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { runPipeline, uploadFile, getProgress, getMediaUrl, type PipelineResult, type SlideData } from '../api';
+import { startPipeline, getPipelineResult, uploadFile, getProgress, getMediaUrl, type PipelineResult, type SlideData } from '../api';
 
 const STEPS = [
   { key: 'script', icon: 'description', label: 'Script' },
@@ -25,7 +25,6 @@ export default function Pipeline() {
   const [percent, setPercent] = useState(0);
   const [progressMsg, setProgressMsg] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
-  const [deckId, setDeckId] = useState('');
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const videoRef = useRef<HTMLDivElement>(null);
 
@@ -49,17 +48,50 @@ export default function Pipeline() {
     return map[step] ?? -1;
   };
 
+  const finalizeRun = (res: PipelineResult) => {
+    setResult(res);
+    setPercent(res.success ? 100 : 0);
+    setCurrentStep(res.success ? 5 : -1);
+    setStatus(res.success ? 'completed' : 'failed');
+    setProgressMsg(res.success ? 'Complete!' : 'Failed');
+    log(`[${new Date().toLocaleTimeString()}] ${res.success ? '✅' : '❌'} ${res.message}`);
+    if (res.errors?.length) {
+      res.errors.forEach(e => log(`[${new Date().toLocaleTimeString()}] ❌ ${e}`));
+    }
+    if (res.success && res.outputPath) {
+      setVideoUrl(getMediaUrl(res.outputPath));
+      log(`\nOutput: ${res.outputPath}`);
+      if (res.subtitlePath) log(`Subtitles: ${res.subtitlePath}`);
+    }
+    setRunning(false);
+  };
+
   const startPolling = (id: string) => {
+    let attempts = 0;
+    const maxAttempts = 60 * 20; // ~20 minutes at a 1s interval
     pollRef.current = setInterval(async () => {
+      attempts++;
       try {
         const p = await getProgress(id);
         setPercent(p.percent);
         setProgressMsg(p.message);
         const idx = stepIndex(p.step);
         if (idx >= 0) setCurrentStep(idx);
-        if (p.percent >= 100 || p.step === 'Failed') stopPolling();
-      } catch { /* ignore */ }
-    }, 800);
+        if (p.percent >= 100 || p.step === 'Failed' || p.step === 'Done') {
+          // The pipeline runs in the background; fetch the final result once ready.
+          const res = await getPipelineResult(id);
+          if (res) {
+            stopPolling();
+            finalizeRun(res);
+            return;
+          }
+        }
+      } catch { /* ignore transient polling errors */ }
+      if (attempts >= maxAttempts) {
+        stopPolling();
+        finalizeRun({ success: false, message: 'Timed out waiting for the pipeline result.', errors: [] });
+      }
+    }, 1000);
   };
 
   const addSlide = () => {
@@ -81,7 +113,6 @@ export default function Pipeline() {
 
   const handleRun = async () => {
     const id = crypto.randomUUID();
-    setDeckId(id);
     setRunning(true);
     setResult(null);
     setOutput('');
@@ -112,30 +143,13 @@ export default function Pipeline() {
       log(`[${new Date().toLocaleTimeString()}] Starting pipeline...`);
       startPolling(id);
 
-      const res = await runPipeline({
+      await startPipeline({
         deckId: id,
         name: name || 'Demo',
         pptxPath: path,
         slides: slides.filter(s => s.title || s.script),
       });
-
-      stopPolling();
-      setResult(res);
-      setPercent(res.success ? 100 : 0);
-      setCurrentStep(res.success ? 5 : -1);
-      setStatus(res.success ? 'completed' : 'failed');
-      setProgressMsg(res.success ? 'Complete!' : 'Failed');
-      log(`[${new Date().toLocaleTimeString()}] ${res.success ? '✅' : '❌'} ${res.message}`);
-
-      if (res.errors?.length) {
-        res.errors.forEach(e => log(`[${new Date().toLocaleTimeString()}] ❌ ${e}`));
-      }
-      if (res.success && res.outputPath) {
-        const url = getMediaUrl(res.outputPath);
-        setVideoUrl(url);
-        log(`\nOutput: ${res.outputPath}`);
-        if (res.subtitlePath) log(`Subtitles: ${res.subtitlePath}`);
-      }
+      // Completion is handled by the polling loop (finalizeRun).
     } catch (err) {
       stopPolling();
       log(`[${new Date().toLocaleTimeString()}] ❌ Error: ${err instanceof Error ? err.message : err}`);
@@ -143,7 +157,6 @@ export default function Pipeline() {
       setStatus('failed');
       setPercent(0);
       setProgressMsg('Error');
-    } finally {
       setRunning(false);
     }
   };
@@ -311,7 +324,8 @@ export default function Pipeline() {
           </div>
           <video
             controls
-            autoPlay
+            preload="metadata"
+            onLoadedMetadata={e => { e.currentTarget.muted = false; e.currentTarget.volume = 1; }}
             style={{ width: '100%', borderRadius: 8, background: '#000', maxHeight: 500 }}
             src={videoUrl}
           >

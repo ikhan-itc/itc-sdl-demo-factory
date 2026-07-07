@@ -19,8 +19,43 @@ public class PipelineFunctions(PipelineService pipeline, ILogger<PipelineFunctio
         if (deck == null)
             return new BadRequestObjectResult(new { error = "Invalid request body" });
 
+        if (string.IsNullOrWhiteSpace(deck.DeckId))
+            deck.DeckId = Guid.NewGuid().ToString();
+
+        // Rendering can take several minutes (longer than the platform's HTTP timeout),
+        // so run it in the background and let the client poll progress + result.
         ProgressStore.Update(deck.DeckId, 0, "Starting", "Initializing pipeline...");
-        var result = await pipeline.RunAsync(deck);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var result = await pipeline.RunAsync(deck);
+                ProgressStore.SetResult(deck.DeckId, result);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Background pipeline failed for {Deck}", deck.DeckId);
+                ProgressStore.Update(deck.DeckId, 0, "Failed", ex.Message);
+                ProgressStore.SetResult(deck.DeckId, new PipelineResult
+                {
+                    Success = false,
+                    Message = $"Pipeline failed: {ex.Message}",
+                    Errors = { ex.ToString() }
+                });
+            }
+        });
+
+        return new AcceptedResult { Value = new { deckId = deck.DeckId, accepted = true } };
+    }
+
+    [Function("PipelineResult")]
+    public IActionResult Result(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "pipeline/result/{deckId}")] HttpRequest req,
+        string deckId)
+    {
+        var result = ProgressStore.GetResult(deckId);
+        if (result == null)
+            return new NoContentResult();
         return new OkObjectResult(result);
     }
 

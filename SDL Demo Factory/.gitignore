@@ -41,3 +41,9 @@ DemoFactory.Api/wwwroot/demo/*.pptx
 ## Old UI backups
 DemoFactory.Api/wwwroot/index.old.html
 DemoFactory.Api/wwwroot/index.v2.html
+
+## Deployment artifacts
+app.zip
+
+## Generated pipeline output (videos/subtitles)
+/output/

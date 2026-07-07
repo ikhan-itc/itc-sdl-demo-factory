@@ -1,4 +1,8 @@
-const API_BASE = '/api';
+const rawApiBase = import.meta.env.VITE_API_BASE_URL?.trim();
+const normalizedApiHost = rawApiBase
+  ? rawApiBase.replace(/\/+$/, '').replace(/\/api$/i, '')
+  : '';
+const API_BASE = normalizedApiHost ? `${normalizedApiHost}/api` : '/api';
 
 export interface DemoDeck {
   deckId?: string;
@@ -33,13 +37,20 @@ export interface ScriptBlock {
   narrationText: string;
 }
 
-export async function runPipeline(deck: DemoDeck): Promise<PipelineResult> {
+export async function startPipeline(deck: DemoDeck): Promise<{ deckId: string; accepted: boolean }> {
   const res = await fetch(`${API_BASE}/pipeline/run`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(deck),
   });
-  if (!res.ok) throw new Error(`Pipeline failed: ${res.statusText}`);
+  if (!res.ok) throw new Error(`Pipeline failed to start: ${res.statusText}`);
+  return res.json();
+}
+
+export async function getPipelineResult(deckId: string): Promise<PipelineResult | null> {
+  const res = await fetch(`${API_BASE}/pipeline/result/${encodeURIComponent(deckId)}`);
+  if (res.status === 204) return null;
+  if (!res.ok) throw new Error(`Result fetch failed: ${res.statusText}`);
   return res.json();
 }
 

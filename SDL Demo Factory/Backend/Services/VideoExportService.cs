@@ -17,7 +17,10 @@ public class VideoExportService(ILogger<VideoExportService> logger)
     {
         void Report(int pct, string msg) => onProgress?.Invoke(pct, msg);
         var ffmpeg = FFmpegHelper.FindFFmpeg()
-            ?? throw new InvalidOperationException("FFmpeg not found");
+            ?? throw new InvalidOperationException(
+                "Video rendering requires FFmpeg, which isn't available in this hosting environment " +
+                "(e.g. the Azure Functions Consumption plan). Run the backend locally, or host it on a " +
+                "container/App Service plan that includes FFmpeg, to generate videos.");
 
         var tempDir = Path.Combine(Path.GetTempPath(), $"demofactory_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
@@ -80,33 +83,53 @@ public class VideoExportService(ILogger<VideoExportService> logger)
             Report(75, "Concatenating segments...");
             await ConcatenateSegments(ffmpeg, segments, tempDir, outputPath);
 
-            // Generate subtitles
+            // Generate subtitles: SRT sidecar (for download) + ASS (for reliable burn-in)
             Report(80, "Generating subtitles...");
-            await GenerateSubtitles(ffmpeg, audioFiles, narrations, outputPath);
+            var assPath = Path.Combine(tempDir, "captions.ass");
+            await GenerateSubtitles(ffmpeg, audioFiles, narrations, outputPath, assPath);
 
             // Normalize audio
             Report(85, "Normalizing audio levels...");
             var normalizedPath = Path.Combine(tempDir, "normalized.mp4");
+            var preNormDuration = await FFmpegHelper.GetDurationAsync(ffmpeg, outputPath);
             await FFmpegHelper.RunAsync(ffmpeg,
                 $"-y -i \"{outputPath}\" -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 44100 -c:v copy \"{normalizedPath}\"",
                 logger, "normalize audio");
             if (File.Exists(normalizedPath) && new FileInfo(normalizedPath).Length > 0)
             {
-                File.Copy(normalizedPath, outputPath, true);
+                var normDuration = await FFmpegHelper.GetDurationAsync(ffmpeg, normalizedPath);
+                if (normDuration >= preNormDuration * 0.9)
+                    File.Copy(normalizedPath, outputPath, true);
+                else
+                    logger.LogWarning("Audio normalize produced a short file ({Norm}s vs {Src}s); keeping original", normDuration, preNormDuration);
             }
 
-            // Burn subtitles
+            // Burn subtitles using ASS (explicit 1080p reference => correct size & bottom placement).
+            // Lightweight encode (ultrafast, limited threads) keeps memory low, and the result is
+            // validated before replacing the good video so a failed burn never corrupts the output.
             Report(90, "Burning subtitles into video...");
-            var srtPath = Path.ChangeExtension(outputPath, ".srt");
-            if (File.Exists(srtPath))
+            if (File.Exists(assPath))
             {
                 var burnedPath = Path.Combine(tempDir, "subtitled.mp4");
-                var escapedSrt = srtPath.Replace("\\", "/").Replace(":", "\\:");
+                var escapedAss = assPath.Replace("\\", "/").Replace(":", "\\:");
                 await FFmpegHelper.RunAsync(ffmpeg,
-                    $"-y -i \"{outputPath}\" -vf \"subtitles='{escapedSrt}':force_style='FontSize=22,PrimaryColour=&HFFFFFF&,OutlineColour=&H000000&,Outline=2'\" -c:a copy \"{burnedPath}\"",
+                    $"-y -i \"{outputPath}\" -vf \"ass='{escapedAss}'\" " +
+                    $"-c:v libx264 -preset ultrafast -pix_fmt yuv420p -threads 2 " +
+                    $"-c:a copy -movflags +faststart \"{burnedPath}\"",
                     logger, "burn subtitles");
-                if (File.Exists(burnedPath) && new FileInfo(burnedPath).Length > 0)
-                    File.Copy(burnedPath, outputPath, true);
+
+                if (File.Exists(burnedPath))
+                {
+                    var srcDuration = await FFmpegHelper.GetDurationAsync(ffmpeg, outputPath);
+                    var burnDuration = await FFmpegHelper.GetDurationAsync(ffmpeg, burnedPath);
+                    var burnSize = new FileInfo(burnedPath).Length;
+                    if (burnDuration >= srcDuration * 0.9 && burnSize > 100_000)
+                        File.Copy(burnedPath, outputPath, true);
+                    else
+                        logger.LogWarning(
+                            "Subtitle burn produced an invalid file (duration {Burn}s vs {Src}s, {Size} bytes); keeping un-burned video with SRT sidecar",
+                            burnDuration, srcDuration, burnSize);
+                }
             }
 
             Report(98, "Finalizing video...");
@@ -434,10 +457,11 @@ public class VideoExportService(ILogger<VideoExportService> logger)
             logger, "concatenate segments");
     }
 
-    private async Task GenerateSubtitles(string ffmpegPath, List<string> audioFiles, List<string> narrations, string videoPath)
+    private record SubtitleCue(double Start, double End, string Text);
+
+    private async Task GenerateSubtitles(string ffmpegPath, List<string> audioFiles, List<string> narrations, string videoPath, string assPath)
     {
-        var srtPath = Path.ChangeExtension(videoPath, ".srt");
-        var sb = new StringBuilder();
+        var cues = new List<SubtitleCue>();
         double cumulative = 0;
 
         for (int i = 0; i < narrations.Count; i++)
@@ -446,14 +470,118 @@ public class VideoExportService(ILogger<VideoExportService> logger)
             if (i < audioFiles.Count && File.Exists(audioFiles[i]))
                 duration = await FFmpegHelper.GetDurationAsync(ffmpegPath, audioFiles[i]);
 
-            sb.AppendLine($"{i + 1}");
-            sb.AppendLine($"{FormatSrtTime(cumulative)} --> {FormatSrtTime(cumulative + duration)}");
-            sb.AppendLine(narrations[i]);
-            sb.AppendLine();
+            // Split each slide's narration into sentence-level cues so captions appear
+            // a sentence at a time instead of one large block covering the frame.
+            var sentences = SplitIntoSentences(narrations[i]);
+            var totalChars = Math.Max(1, sentences.Sum(s => CleanCaption(s).Length));
+            double cueStart = cumulative;
+
+            foreach (var sentence in sentences)
+            {
+                var text = CleanCaption(sentence);
+                if (string.IsNullOrWhiteSpace(text)) continue;
+
+                var cueDuration = duration * text.Length / totalChars;
+                if (cueDuration < 0.8) cueDuration = 0.8;
+
+                cues.Add(new SubtitleCue(cueStart, cueStart + cueDuration, text));
+                cueStart += cueDuration;
+            }
+
             cumulative += duration;
         }
 
+        WriteSrt(cues, Path.ChangeExtension(videoPath, ".srt"));
+        WriteAss(cues, assPath);
+    }
+
+    private static void WriteSrt(List<SubtitleCue> cues, string srtPath)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i < cues.Count; i++)
+        {
+            sb.AppendLine($"{i + 1}");
+            sb.AppendLine($"{FormatSrtTime(cues[i].Start)} --> {FormatSrtTime(cues[i].End)}");
+            sb.AppendLine(WrapCaption(cues[i].Text).Replace("\\N", "\n"));
+            sb.AppendLine();
+        }
         File.WriteAllText(srtPath, sb.ToString());
+    }
+
+    private static void WriteAss(List<SubtitleCue> cues, string assPath)
+    {
+        var sb = new StringBuilder();
+        // Explicit 1080p reference so FontSize renders at real pixel size (fixes oversized captions).
+        sb.AppendLine("[Script Info]");
+        sb.AppendLine("ScriptType: v4.00+");
+        sb.AppendLine("PlayResX: 1920");
+        sb.AppendLine("PlayResY: 1080");
+        sb.AppendLine("WrapStyle: 0");
+        sb.AppendLine("ScaledBorderAndShadow: yes");
+        sb.AppendLine();
+        sb.AppendLine("[V4+ Styles]");
+        sb.AppendLine("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding");
+        // Fontsize 46, white text, semi-transparent box, bottom-center, 70px bottom margin.
+        sb.AppendLine("Style: Default,Arial,46,&H00FFFFFF,&H000000FF,&H00000000,&HB4000000,-1,0,0,0,100,100,0,0,3,1,0,2,120,120,70,1");
+        sb.AppendLine();
+        sb.AppendLine("[Events]");
+        sb.AppendLine("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text");
+        foreach (var cue in cues)
+        {
+            sb.AppendLine($"Dialogue: 0,{FormatAssTime(cue.Start)},{FormatAssTime(cue.End)},Default,,0,0,0,,{WrapCaption(cue.Text)}");
+        }
+        File.WriteAllText(assPath, sb.ToString());
+    }
+
+    private static string CleanCaption(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        // Normalize dashes, then strip non-ASCII (emojis/icons render as boxes in captions).
+        text = text.Replace('\u2014', '-').Replace('\u2013', '-').Replace('\u2019', '\'');
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"[^\u0020-\u007E]", "");
+        return System.Text.RegularExpressions.Regex.Replace(text, @"\s{2,}", " ").Trim();
+    }
+
+    private static List<string> SplitIntoSentences(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return ["..."];
+        var parts = System.Text.RegularExpressions.Regex
+            .Split(text.Trim(), @"(?<=[.!?])\s+")
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim())
+            .ToList();
+        return parts.Count > 0 ? parts : [text.Trim()];
+    }
+
+    private static string WrapCaption(string text)
+    {
+        // Wrap to at most two lines of ~46 characters for readability at the bottom.
+        const int maxLine = 46;
+        if (text.Length <= maxLine) return text;
+
+        var words = text.Split(' ');
+        var lines = new List<string>();
+        var current = new StringBuilder();
+        foreach (var word in words)
+        {
+            if (current.Length + word.Length + 1 > maxLine && current.Length > 0)
+            {
+                lines.Add(current.ToString());
+                current.Clear();
+            }
+            if (current.Length > 0) current.Append(' ');
+            current.Append(word);
+        }
+        if (current.Length > 0) lines.Add(current.ToString());
+
+        // Keep captions compact: max two lines, joined with ASS line break.
+        return string.Join("\\N", lines.Take(2));
+    }
+
+    private static string FormatAssTime(double seconds)
+    {
+        var ts = TimeSpan.FromSeconds(seconds);
+        return $"{ts.Hours:D1}:{ts.Minutes:D2}:{ts.Seconds:D2}.{ts.Milliseconds / 10:D2}";
     }
 
     private static string FormatSrtTime(double seconds)

@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { extractScript, type ScriptBlock } from '../api';
+import { extractScript } from '../api';
 
 export default function Slides() {
   const [pptxPath, setPptxPath] = useState('');
-  const [scripts, setScripts] = useState<ScriptBlock[]>([]);
   const [loading, setLoading] = useState(false);
   const [resultText, setResultText] = useState('// Script blocks will appear here...');
 
@@ -13,7 +12,6 @@ export default function Slides() {
     setResultText('');
     try {
       const result = await extractScript(pptxPath);
-      setScripts(result);
       setResultText(JSON.stringify(result, null, 2));
     } catch (err) {
       setResultText(`Error: ${err instanceof Error ? err.message : 'Failed to extract'}`);

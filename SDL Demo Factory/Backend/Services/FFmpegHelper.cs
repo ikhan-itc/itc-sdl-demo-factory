@@ -7,14 +7,23 @@ public static class FFmpegHelper
 {
     public static string? FindFFmpeg()
     {
+        var exe = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
         var candidates = new List<string>
         {
+            // Bundled with the app (works on Azure Functions where FFmpeg isn't preinstalled).
+            Path.Combine(AppContext.BaseDirectory, "tools", exe),
+            Path.Combine(AppContext.BaseDirectory, exe),
             "ffmpeg",
             @"C:\ffmpeg\bin\ffmpeg.exe",
             @"C:\ProgramData\chocolatey\bin\ffmpeg.exe",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 @"Microsoft\WinGet\Links\ffmpeg.exe"),
         };
+
+        // Azure Functions app content root (HOME\site\wwwroot\tools).
+        var home = Environment.GetEnvironmentVariable("HOME");
+        if (!string.IsNullOrEmpty(home))
+            candidates.Add(Path.Combine(home, "site", "wwwroot", "tools", exe));
 
         var wingetPkgs = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

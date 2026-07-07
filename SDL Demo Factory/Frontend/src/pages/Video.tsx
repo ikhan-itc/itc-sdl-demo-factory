@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getMediaUrl } from '../api';
 
 export default function Video() {
   const [videoPath, setVideoPath] = useState('');
@@ -7,7 +8,7 @@ export default function Video() {
 
   const loadVideo = () => {
     if (!videoPath.trim()) return;
-    setVideoUrl(`/api/media/${encodeURIComponent(videoPath)}`);
+    setVideoUrl(getMediaUrl(videoPath));
   };
 
   return (
@@ -26,7 +27,12 @@ export default function Video() {
             <h3>Generated Video</h3>
           </div>
           <div style={{ background: '#000' }}>
-            <video controls src={videoUrl} style={{ width: '100%', display: 'block', maxHeight: 480 }}>
+            <video
+              controls
+              onLoadedMetadata={e => { e.currentTarget.muted = false; e.currentTarget.volume = 1; }}
+              src={videoUrl}
+              style={{ width: '100%', display: 'block', maxHeight: 480 }}
+            >
               Your browser does not support video playback.
             </video>
           </div>
