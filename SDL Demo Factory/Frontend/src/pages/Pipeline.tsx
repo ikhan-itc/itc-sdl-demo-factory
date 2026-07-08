@@ -29,11 +29,12 @@ export default function Pipeline() {
   const [progressMsg, setProgressMsg] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [fileError, setFileError] = useState('');
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finalizedRef = useRef(false);
   const videoRef = useRef<HTMLDivElement>(null);
 
   const stopPolling = useCallback(() => {
-    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    if (pollRef.current) { clearTimeout(pollRef.current); pollRef.current = null; }
   }, []);
 
   useEffect(() => {
@@ -71,31 +72,72 @@ export default function Pipeline() {
   };
 
   const startPolling = (id: string) => {
-    let attempts = 0;
-    const maxAttempts = 60 * 20; // ~20 minutes at a 1s interval
-    pollRef.current = setInterval(async () => {
-      attempts++;
+    finalizedRef.current = false;
+    const startTime = Date.now();
+    const HARD_LIMIT_MS = 60 * 60 * 1000;   // absolute ceiling (60 min)
+    const STALL_LIMIT_MS = 10 * 60 * 1000;  // give up only if progress is stuck this long
+    const INTERVAL_MS = 3000;               // poll every 3s (no overlap — self-scheduling)
+    let lastPercent = -1;
+    let lastChangeAt = Date.now();
+    let consecutiveErrors = 0;
+
+    const finalizeOnce = (res: PipelineResult) => {
+      if (finalizedRef.current) return;
+      finalizedRef.current = true;
+      stopPolling();
+      finalizeRun(res);
+    };
+
+    const tick = async () => {
+      let ready: PipelineResult | null = null;
       try {
         const p = await getProgress(id);
+        consecutiveErrors = 0;
         setPercent(p.percent);
         setProgressMsg(p.message);
         const idx = stepIndex(p.step);
         if (idx >= 0) setCurrentStep(idx);
-        if (p.percent >= 100 || p.step === 'Failed' || p.step === 'Done') {
-          // The pipeline runs in the background; fetch the final result once ready.
-          const res = await getPipelineResult(id);
-          if (res) {
-            stopPolling();
-            finalizeRun(res);
-            return;
-          }
+        if (p.percent !== lastPercent) { lastPercent = p.percent; lastChangeAt = Date.now(); }
+
+        if (p.percent >= 100 || p.step === 'Done' || p.step === 'Failed') {
+          ready = await getPipelineResult(id);
         }
-      } catch { /* ignore transient polling errors */ }
-      if (attempts >= maxAttempts) {
-        stopPolling();
-        finalizeRun({ success: false, message: 'Timed out waiting for the pipeline result.', errors: [] });
+      } catch {
+        consecutiveErrors++;
       }
-    }, 1000);
+
+      if (ready) { finalizeOnce(ready); return; }
+      if (finalizedRef.current) return;
+
+      const elapsed = Date.now() - startTime;
+      const sinceChange = Date.now() - lastChangeAt;
+
+      // Hard ceiling: one last attempt to grab a finished result, then stop.
+      if (elapsed >= HARD_LIMIT_MS) {
+        try { const res = await getPipelineResult(id); if (res) { finalizeOnce(res); return; } } catch { /* ignore */ }
+        finalizeOnce({
+          success: false,
+          message: 'Still rendering after 60 minutes. Large decks can keep processing in the background — check your Library shortly; the video may appear there.',
+          errors: [],
+        });
+        return;
+      }
+
+      // Stalled: no progress change for a long time AND the server is unreachable.
+      if (sinceChange >= STALL_LIMIT_MS && consecutiveErrors >= 5) {
+        try { const res = await getPipelineResult(id); if (res) { finalizeOnce(res); return; } } catch { /* ignore */ }
+        finalizeOnce({
+          success: false,
+          message: 'Lost contact with the server while rendering. The job may still finish — check your Library in a few minutes.',
+          errors: [],
+        });
+        return;
+      }
+
+      pollRef.current = setTimeout(tick, INTERVAL_MS);
+    };
+
+    pollRef.current = setTimeout(tick, INTERVAL_MS);
   };
 
   const addSlide = () => {
