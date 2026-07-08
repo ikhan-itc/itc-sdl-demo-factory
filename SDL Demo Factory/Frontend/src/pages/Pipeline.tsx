@@ -10,6 +10,9 @@ const STEPS = [
   { key: 'video', icon: 'movie', label: 'Video' },
 ];
 
+const MAX_UPLOAD_MB = 400;
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+
 export default function Pipeline() {
   const [name, setName] = useState('');
   const [sourceMode, setSourceMode] = useState<'upload' | 'path'>('upload');
@@ -25,6 +28,7 @@ export default function Pipeline() {
   const [percent, setPercent] = useState(0);
   const [progressMsg, setProgressMsg] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
+  const [fileError, setFileError] = useState('');
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const videoRef = useRef<HTMLDivElement>(null);
 
@@ -126,11 +130,16 @@ export default function Pipeline() {
       let path = pptxPath;
 
       if (sourceMode === 'upload' && fileRef.current?.files?.[0]) {
+        const file = fileRef.current.files[0];
+        if (file.size > MAX_UPLOAD_BYTES) {
+          log(`[${new Date().toLocaleTimeString()}] ❌ File exceeds the ${MAX_UPLOAD_MB} MB limit`);
+          setRunning(false); setStatus('failed'); return;
+        }
         log(`[${new Date().toLocaleTimeString()}] Uploading PPTX file...`);
-        const upload = await uploadFile(fileRef.current.files[0]);
+        const upload = await uploadFile(file);
         path = upload.path;
         setUploadedFileName(upload.fileName);
-        log(`[${new Date().toLocaleTimeString()}] Uploaded: ${upload.fileName} (${(upload.size / 1024).toFixed(0)} KB)`);
+        log(`[${new Date().toLocaleTimeString()}] Uploaded: ${upload.fileName} (${(upload.size / 1024 / 1024).toFixed(1)} MB)`);
       }
 
       if (!path) {
@@ -161,13 +170,25 @@ export default function Pipeline() {
     }
   };
 
+  const acceptFile = (file: File): boolean => {
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setFileError(`"${file.name}" is ${(file.size / 1024 / 1024).toFixed(0)} MB — the maximum is ${MAX_UPLOAD_MB} MB.`);
+      setUploadedFileName('');
+      return false;
+    }
+    setFileError('');
+    setUploadedFileName(file.name);
+    return true;
+  };
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    if (e.dataTransfer.files[0] && fileRef.current) {
+    const file = e.dataTransfer.files[0];
+    if (file && fileRef.current) {
       const dt = new DataTransfer();
-      dt.items.add(e.dataTransfer.files[0]);
+      dt.items.add(file);
       fileRef.current.files = dt.files;
-      setUploadedFileName(e.dataTransfer.files[0].name);
+      acceptFile(file);
     }
   };
 
@@ -235,14 +256,19 @@ export default function Pipeline() {
                 >
                   <div className="u-icon"><span className="material-icons-outlined" style={{ fontSize: 24 }}>cloud_upload</span></div>
                   <div className="u-title">Drop your PPTX file here</div>
-                  <div className="u-hint">or click to browse · Max 50 MB</div>
+                  <div className="u-hint">or click to browse · Max 400 MB</div>
                   <input type="file" ref={fileRef} accept=".pptx" style={{ display: 'none' }} onChange={e => {
-                    if (e.target.files?.[0]) setUploadedFileName(e.target.files[0].name);
+                    if (e.target.files?.[0]) acceptFile(e.target.files[0]);
                   }} />
                 </div>
                 {uploadedFileName && (
                   <div className="uploaded-badge" style={{ marginBottom: 16 }}>
                     <span className="material-icons-outlined" style={{ fontSize: 16 }}>check_circle</span> {uploadedFileName}
+                  </div>
+                )}
+                {fileError && (
+                  <div style={{ marginBottom: 16, color: 'var(--danger)', fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span className="material-icons-outlined" style={{ fontSize: 16 }}>error_outline</span> {fileError}
                   </div>
                 )}
               </>

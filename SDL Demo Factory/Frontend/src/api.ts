@@ -103,15 +103,24 @@ export function getMediaUrl(filePath: string): string {
 }
 
 export async function uploadFile(file: File): Promise<{ path: string; fileName: string; size: number }> {
-  const formData = new FormData();
-  formData.append('file', file);
-  const res = await fetch(`${API_BASE}/pipeline/upload`, {
+  // 1. Get a short-lived write URL straight to storage (bypasses the function request-size limit).
+  const res = await fetch(`${API_BASE}/pipeline/upload-url`, {
     method: 'POST',
-    headers: authHeaders(),
-    body: formData,
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ fileName: file.name }),
   });
-  if (!res.ok) throw new Error(`Upload failed: ${res.statusText}`);
-  return res.json();
+  if (!res.ok) throw new Error(`Could not start upload: ${res.statusText}`);
+  const { uploadUrl, path } = await res.json();
+
+  // 2. Upload the file directly to the Data Lake.
+  const put = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  });
+  if (!put.ok) throw new Error(`Upload failed (${put.status})`);
+
+  return { path, fileName: file.name, size: file.size };
 }
 
 export async function extractScript(pptxPath: string): Promise<ScriptBlock[]> {

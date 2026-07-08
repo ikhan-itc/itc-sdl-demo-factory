@@ -68,6 +68,30 @@ public class StorageService(ILogger<StorageService> logger)
         return blob.Uri.ToString();
     }
 
+    /// <summary>
+    /// Returns a write SAS URL so large files can be uploaded straight to storage
+    /// from the browser, bypassing the Function's HTTP request-size limit.
+    /// </summary>
+    public (string blobPath, string uploadUrl) GetUploadSasUrl(string userId, string subfolder, string fileName, TimeSpan ttl)
+    {
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
+        var safeName = Path.GetFileName(fileName);
+        var blobPath = $"{userId}/{subfolder}/{timestamp}_{safeName}";
+        var blob = GetContainer().GetBlobClient(blobPath);
+        if (blob.CanGenerateSasUri)
+        {
+            var builder = new BlobSasBuilder(
+                BlobSasPermissions.Write | BlobSasPermissions.Create, DateTimeOffset.UtcNow.Add(ttl))
+            {
+                BlobContainerName = Container,
+                BlobName = blobPath,
+                Resource = "b"
+            };
+            return (blobPath, blob.GenerateSasUri(builder).ToString());
+        }
+        return (blobPath, blob.Uri.ToString());
+    }
+
     public async Task<Stream?> OpenReadAsync(string blobPath)
     {
         var blob = GetContainer().GetBlobClient(blobPath);

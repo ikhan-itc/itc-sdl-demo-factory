@@ -94,4 +94,26 @@ public class PipelineFunctions(PipelineService pipeline, StorageService storage,
         logger.LogInformation("Uploaded {File} ({Size} bytes) to {Blob}", fileName, file.Length, blobPath);
         return new OkObjectResult(new { path = blobPath, fileName, size = file.Length });
     }
+
+    [Function("PipelineUploadUrl")]
+    public async Task<IActionResult> UploadUrl(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "pipeline/upload-url")] HttpRequest req)
+    {
+        var userId = AuthHelper.GetUserId(req, tokens);
+        if (userId == null) return new UnauthorizedResult();
+
+        var body = await req.ReadFromJsonAsync<UploadUrlRequest>();
+        var fileName = string.IsNullOrWhiteSpace(body?.FileName) ? "upload.pptx" : body!.FileName;
+
+        // Issue a short-lived write SAS so the browser uploads large files straight to
+        // the Data Lake (avoids the Function HTTP request-size limit).
+        var (blobPath, uploadUrl) = storage.GetUploadSasUrl(userId, "uploads", fileName, TimeSpan.FromMinutes(30));
+        logger.LogInformation("Issued upload URL for user {User}: {Blob}", userId, blobPath);
+        return new OkObjectResult(new { uploadUrl, path = blobPath });
+    }
+}
+
+public class UploadUrlRequest
+{
+    public string? FileName { get; set; }
 }
